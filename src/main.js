@@ -69,21 +69,48 @@ function selectedMinutes() {
   return Number.isFinite(value) ? Math.min(10080, Math.max(1, value)) : 30;
 }
 
+// Days selected for weekly repeat, as JS weekday numbers (0 = Sunday).
+function selectedDays() {
+  return [...document.querySelectorAll("#dayChips button.active")]
+    .map((btn) => Number(btn.dataset.day));
+}
+
 // Returns { seconds, target: Date, dayLabel } for the "At time" picker.
+// With weekly repeat on, it finds the next selected weekday at that time.
 function atTimePlan() {
   const [hh, mm] = ($("timeInput").value || "23:30").split(":").map(Number);
   const now = new Date();
-  const target = new Date(now);
-  target.setHours(hh || 0, mm || 0, 0, 0);
-  let dayLabel = "today";
-  if (target.getTime() <= now.getTime()) {
-    target.setDate(target.getDate() + 1);
-    dayLabel = "tomorrow";
+  const weekly = $("weeklyToggle").checked;
+  const days = selectedDays();
+
+  for (let offset = 0; offset <= 7; offset++) {
+    const target = new Date(now);
+    target.setDate(target.getDate() + offset);
+    target.setHours(hh || 0, mm || 0, 0, 0);
+
+    if (target.getTime() <= now.getTime()) continue;
+    if (weekly && days.length > 0 && !days.includes(target.getDay())) continue;
+
+    const dayLabel =
+      offset === 0 ? "today" :
+      offset === 1 ? "tomorrow" :
+      target.toLocaleDateString([], { weekday: "long" });
+
+    return {
+      seconds: Math.max(1, Math.round((target.getTime() - now.getTime()) / 1000)),
+      target,
+      dayLabel,
+    };
   }
+
+  // Fallback: tomorrow at the chosen time.
+  const target = new Date(now);
+  target.setDate(target.getDate() + 1);
+  target.setHours(hh || 0, mm || 0, 0, 0);
   return {
     seconds: Math.max(1, Math.round((target.getTime() - now.getTime()) / 1000)),
     target,
-    dayLabel,
+    dayLabel: "tomorrow",
   };
 }
 
@@ -297,7 +324,12 @@ $("addBtn").addEventListener("click", () => addMinutes(10));
 $("snoozeBtn").addEventListener("click", () => addMinutes(10));
 
 // Keep the "At time" preview fresh while idle.
-setInterval(() => { if (scheduleType === "atTime") refreshIdlePreview(); }, 1000);
+setInterval(() => {
+  if (scheduleType === "atTime" && state === "idle") {
+    refreshIdlePreview();
+    emitMiniState();
+  }
+}, 1000);
 
 // --- Mini window and tray wiring ---
 $("miniBtn").addEventListener("click", async () => {
@@ -321,6 +353,241 @@ listen("tray-cancel", () => {
   if (state !== "idle") cancel();
 });
 
+// --- Automation: idle detection and battery rule ---
+let automationArmed = false;
+let automationTriggered = false;
+
+function automationEnabled() {
+  return $("idleToggle").checked || $("batteryToggle").checked;
+}
+
+function setAutoStatus(text) {
+  $("autoStatus").textContent = text;
+}
+
+async function checkAutomation() {
+  if (!automationEnabled()) {
+    setAutoStatus("Automation is off.");
+    return;
+  }
+
+  let status;
+  try {
+    status = await invoke("system_status");
+  } catch (err) {
+    setAutoStatus(`Automation error: ${err}`);
+    return;
+  }
+
+  const idleLimit = Math.max(1, Number($("idleMinutes").value) || 30) * 60;
+  const batteryLimit = Math.min(100, Math.max(1, Number($("batteryPercent").value) || 15));
+
+  const idleHit = $("idleToggle").checked && status.idle_seconds >= idleLimit;
+  const batteryHit =
+    $("batteryToggle").checked &&
+    status.battery_percent !== null &&
+    status.battery_percent <= batteryLimit &&
+    !status.ac_connected;
+
+  const batteryText = status.battery_percent === null
+    ? "no battery"
+    : `battery ${status.battery_percent}%${status.ac_connected ? " (charging)" : ""}`;
+  setAutoStatus(
+    `Watching: idle ${Math.floor(status.idle_seconds / 60)} min · ${batteryText}.`
+  );
+
+  if ((idleHit || batteryHit) && state === "idle" && !automationTriggered) {
+    automationTriggered = true;
+    const reason = idleHit ? "Idle limit reached" : "Battery limit reached";
+    setAutoStatus(`${reason}. ${MODE_LABELS[currentMode]} in 60 seconds.`);
+    try {
+      await schedule(60);
+    } catch (err) {
+      setAutoStatus(`Automation error: ${err}`);
+    }
+  }
+
+  // Re-arm once the condition clears, so it can trigger again later.
+  if (!idleHit && !batteryHit) {
+    automationTriggered = false;
+  }
+}
+
+function refreshAutomation() {
+  automationArmed = automationEnabled();
+  if (automationArmed) {
+    checkAutomation();
+  } else {
+    setAutoStatus("Automation is off.");
+  }
+  refreshIdlePreview();
+}
+
+$("weeklyToggle").addEventListener("change", refreshIdlePreview);
+$("idleToggle").addEventListener("change", refreshAutomation);
+$("batteryToggle").addEventListener("change", refreshAutomation);
+$("idleMinutes").addEventListener("input", refreshAutomation);
+$("batteryPercent").addEventListener("input", refreshAutomation);
+
+document.querySelectorAll("#dayChips button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    btn.classList.toggle("active");
+    refreshIdlePreview();
+  });
+});
+
+// Poll Windows idle time and battery every 5 seconds while armed.
+setInterval(() => {
+  if (automationArmed) checkAutomation();
+}, 5000);
+
+// --- Language (English / Persian), theme, and saved settings ---
+const I18N = {
+  en: {
+    shutdown: "Shutdown", restart: "Restart", sleep: "Sleep",
+    hibernate: "Hibernate", lock: "Lock",
+    countdown: "Countdown", atTime: "At time", actionTime: "Action time",
+    automation: "Automation", weekly: "Weekly repeat",
+    idle: "Idle detection", battery: "Battery rule",
+    autostart: "Start with Windows",
+    autostartHint: "Launch quietly in the tray when you sign in. Hotkey: Ctrl+Shift+S",
+    ready: "Ready", running: "Timer running",
+    choose: "Choose a time and press Start",
+    start: "⏻ Start", pause: "Pause", resume: "Resume", cancel: "Cancel",
+    cancelled: "Cancelled", paused: "Paused", scheduled: "scheduled",
+  },
+  fa: {
+    shutdown: "خاموشی", restart: "ری‌استارت", sleep: "خواب",
+    hibernate: "هایبرنیت", lock: "قفل",
+    countdown: "شمارش معکوس", atTime: "ساعت دقیق", actionTime: "ساعت اجرا",
+    automation: "اتوماسیون", weekly: "تکرار هفتگی",
+    idle: "تشخیص بی‌کاری", battery: "قانون باتری",
+    autostart: "شروع با ویندوز",
+    autostartHint: "هنگام ورود به ویندوز بی‌صدا در Tray اجرا شود. میانبر: Ctrl+Shift+S",
+    ready: "آماده", running: "تایمر در حال اجراست",
+    choose: "زمان را انتخاب کن و شروع را بزن",
+    start: "⏻ شروع", pause: "توقف", resume: "ادامه", cancel: "لغو",
+    cancelled: "لغو شد", paused: "متوقف شد", scheduled: "زمان‌بندی شد",
+  },
+};
+
+let language = localStorage.getItem("language") || "en";
+let theme = localStorage.getItem("theme") || "dark";
+
+function t(key) {
+  return I18N[language][key] || I18N.en[key] || key;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language === "fa" ? "fa" : "en";
+  document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  $("langBtn").textContent = language === "fa" ? "EN" : "فا";
+  $("startBtn").textContent = t("start");
+  $("cancelBtn").textContent = t("cancel");
+  $("pauseBtn").textContent = state === "paused" ? t("resume") : t("pause");
+  localStorage.setItem("language", language);
+  refreshIdlePreview();
+}
+
+function applyTheme() {
+  document.body.classList.toggle("light", theme === "light");
+  $("themeBtn").textContent = theme === "light" ? "☾" : "☀";
+  localStorage.setItem("theme", theme);
+}
+
+$("langBtn").addEventListener("click", () => {
+  language = language === "fa" ? "en" : "fa";
+  applyLanguage();
+});
+
+$("themeBtn").addEventListener("click", () => {
+  theme = theme === "light" ? "dark" : "light";
+  applyTheme();
+});
+
+// Save and restore the user's choices between launches.
+function saveSettings() {
+  const settings = {
+    mode: currentMode,
+    scheduleType,
+    minutes: $("minutesInput").value,
+    time: $("timeInput").value,
+    weekly: $("weeklyToggle").checked,
+    days: selectedDays(),
+    idleOn: $("idleToggle").checked,
+    idleMinutes: $("idleMinutes").value,
+    batteryOn: $("batteryToggle").checked,
+    batteryPercent: $("batteryPercent").value,
+  };
+  localStorage.setItem("settings", JSON.stringify(settings));
+}
+
+function loadSettings() {
+  try {
+    const settings = JSON.parse(localStorage.getItem("settings") || "null");
+    if (!settings) return;
+
+    currentMode = settings.mode || currentMode;
+    document.querySelectorAll(".mode").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.mode === currentMode);
+    });
+    if (settings.minutes) {
+      $("minutesInput").value = settings.minutes;
+      $("minutesSlider").value = Math.min(480, Number(settings.minutes));
+    }
+    if (settings.time) $("timeInput").value = settings.time;
+    $("weeklyToggle").checked = Boolean(settings.weekly);
+    if (Array.isArray(settings.days)) {
+      document.querySelectorAll("#dayChips button").forEach((btn) => {
+        btn.classList.toggle("active", settings.days.includes(Number(btn.dataset.day)));
+      });
+    }
+    $("idleToggle").checked = Boolean(settings.idleOn);
+    if (settings.idleMinutes) $("idleMinutes").value = settings.idleMinutes;
+    $("batteryToggle").checked = Boolean(settings.batteryOn);
+    if (settings.batteryPercent) $("batteryPercent").value = settings.batteryPercent;
+    if (settings.scheduleType) setScheduleType(settings.scheduleType);
+  } catch (_) {
+    // Corrupt saved settings are ignored; defaults are used.
+  }
+}
+
+document.addEventListener("change", saveSettings);
+document.addEventListener("input", saveSettings);
+
+// --- Start with Windows (registry Run key, handled in Rust) ---
+async function refreshAutostart() {
+  try {
+    $("autostartToggle").checked = await invoke("get_autostart");
+  } catch (_) {
+    $("autostartToggle").checked = false;
+  }
+}
+
+$("autostartToggle").addEventListener("change", async (event) => {
+  try {
+    await invoke("set_autostart", { enabled: event.target.checked });
+  } catch (err) {
+    event.target.checked = !event.target.checked;
+    $("status").textContent = `Error: ${err}`;
+  }
+});
+
+// Ctrl+Shift+S anywhere in Windows shows or hides the main window.
+listen("hotkey-toggle", async () => {
+  try {
+    await invoke("toggle_main");
+  } catch (_) { /* window already in the desired state */ }
+});
+
+loadSettings();
+applyTheme();
+applyLanguage();
+refreshAutostart();
+refreshAutomation();
 setControls();
 refreshIdlePreview();
 emitMiniState();

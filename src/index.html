@@ -29,6 +29,8 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="langBtn" class="mini-btn" type="button" title="Language">فا</button>
+        <button id="themeBtn" class="mini-btn" type="button" title="Theme">☀</button>
         <button id="miniBtn" class="mini-btn" type="button" title="Show floating mini timer">
           Mini
         </button>
@@ -39,19 +41,19 @@
     <!-- Power action selector -->
     <nav class="modes" aria-label="Power action">
       <button class="mode active" data-mode="shutdown" type="button">
-        ⏻<span>Shutdown</span>
+        ⏻<span data-i18n="shutdown">Shutdown</span>
       </button>
       <button class="mode" data-mode="restart" type="button">
-        ↻<span>Restart</span>
+        ↻<span data-i18n="restart">Restart</span>
       </button>
       <button class="mode" data-mode="sleep" type="button">
-        ☾<span>Sleep</span>
+        ☾<span data-i18n="sleep">Sleep</span>
       </button>
       <button class="mode" data-mode="hibernate" type="button">
-        ❄<span>Hibernate</span>
+        ❄<span data-i18n="hibernate">Hibernate</span>
       </button>
       <button class="mode" data-mode="lock" type="button">
-        🔒<span>Lock</span>
+        🔒<span data-i18n="lock">Lock</span>
       </button>
     </nav>
 
@@ -96,10 +98,10 @@
 
       <!-- Schedule type: countdown or exact clock time -->
       <div class="schedule-tabs" role="tablist" aria-label="Schedule type">
-        <button id="countdownTab" class="schedule-tab active" type="button">
+        <button id="countdownTab" class="schedule-tab active" type="button" data-i18n="countdown">
           Countdown
         </button>
-        <button id="atTimeTab" class="schedule-tab" type="button">
+        <button id="atTimeTab" class="schedule-tab" type="button" data-i18n="atTime">
           At time
         </button>
       </div>
@@ -126,7 +128,7 @@
       <!-- Exact time panel -->
       <div id="atTimePanel" hidden>
         <label class="time-box">
-          <span>Action time</span>
+          <span data-i18n="actionTime">Action time</span>
           <input id="timeInput" type="time" value="23:30" />
         </label>
         <p class="hint" id="atTimeHint"></p>
@@ -142,9 +144,78 @@
       </div>
 
       <p class="footnote">
-        Keep the app running until the action fires.
-        Tray mode comes in the next stage.
+        Closing the window keeps the timer running in the system tray.
       </p>
+
+      <!-- Automation: weekly repeat, idle detection, battery rule -->
+      <details class="automation">
+        <summary data-i18n="automation">Automation</summary>
+
+        <div class="auto-row">
+          <div>
+            <strong data-i18n="weekly">Weekly repeat</strong>
+            <p>Repeat the exact-time schedule on selected days.</p>
+          </div>
+          <label class="switch">
+            <input id="weeklyToggle" type="checkbox" />
+            <span></span>
+          </label>
+        </div>
+        <div class="day-chips" id="dayChips">
+          <button type="button" data-day="0">Su</button>
+          <button type="button" data-day="1" class="active">Mo</button>
+          <button type="button" data-day="2" class="active">Tu</button>
+          <button type="button" data-day="3" class="active">We</button>
+          <button type="button" data-day="4" class="active">Th</button>
+          <button type="button" data-day="5" class="active">Fr</button>
+          <button type="button" data-day="6">Sa</button>
+        </div>
+
+        <div class="auto-row">
+          <div>
+            <strong data-i18n="idle">Idle detection</strong>
+            <p>Run the action after no mouse or keyboard input.</p>
+          </div>
+          <label class="switch">
+            <input id="idleToggle" type="checkbox" />
+            <span></span>
+          </label>
+        </div>
+        <label class="auto-input">
+          <span>Idle for</span>
+          <input id="idleMinutes" type="number" min="1" max="480" value="30" />
+          <span>minutes</span>
+        </label>
+
+        <div class="auto-row">
+          <div>
+            <strong data-i18n="battery">Battery rule</strong>
+            <p>Run the action when battery falls to this level.</p>
+          </div>
+          <label class="switch">
+            <input id="batteryToggle" type="checkbox" />
+            <span></span>
+          </label>
+        </div>
+        <label class="auto-input">
+          <span>Battery at</span>
+          <input id="batteryPercent" type="number" min="1" max="100" value="15" />
+          <span>%</span>
+        </label>
+
+        <div class="auto-row">
+          <div>
+            <strong data-i18n="autostart">Start with Windows</strong>
+            <p data-i18n="autostartHint">Launch quietly in the tray when you sign in. Hotkey: Ctrl+Shift+S</p>
+          </div>
+          <label class="switch">
+            <input id="autostartToggle" type="checkbox" />
+            <span></span>
+          </label>
+        </div>
+
+        <p class="auto-status" id="autoStatus">Automation is off.</p>
+      </details>
     </section>
 
   </main>

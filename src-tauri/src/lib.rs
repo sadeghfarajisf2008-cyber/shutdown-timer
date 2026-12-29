@@ -112,6 +112,73 @@ fn cancel_action() -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
+// System status: idle time and battery (for automation rules)
+// ---------------------------------------------------------------------------
+
+#[derive(serde::Serialize)]
+struct SystemStatus {
+    idle_seconds: u64,
+    battery_percent: Option<u8>,
+    ac_connected: bool,
+}
+
+#[cfg(windows)]
+fn read_system_status() -> SystemStatus {
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+
+    // Seconds since the last mouse or keyboard input.
+    let idle_seconds = unsafe {
+        let mut info = LASTINPUTINFO {
+            cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        if GetLastInputInfo(&mut info) != 0 {
+            let now = GetTickCount();
+            (now.wrapping_sub(info.dwTime) / 1000) as u64
+        } else {
+            0
+        }
+    };
+
+    // Battery percentage and whether AC power is connected.
+    let (battery_percent, ac_connected) = unsafe {
+        let mut status: SYSTEM_POWER_STATUS = std::mem::zeroed();
+        if GetSystemPowerStatus(&mut status) != 0 {
+            let percent = if status.BatteryLifePercent == 255 {
+                None // 255 means "unknown" (for example, no battery)
+            } else {
+                Some(status.BatteryLifePercent)
+            };
+            (percent, status.ACLineStatus == 1)
+        } else {
+            (None, false)
+        }
+    };
+
+    SystemStatus {
+        idle_seconds,
+        battery_percent,
+        ac_connected,
+    }
+}
+
+#[cfg(not(windows))]
+fn read_system_status() -> SystemStatus {
+    SystemStatus {
+        idle_seconds: 0,
+        battery_percent: None,
+        ac_connected: false,
+    }
+}
+
+#[tauri::command]
+fn system_status() -> SystemStatus {
+    read_system_status()
+}
+
+// ---------------------------------------------------------------------------
 // Mini window commands
 // ---------------------------------------------------------------------------
 
@@ -133,8 +200,48 @@ fn hide_mini(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
+// Start with Windows (per-user registry Run key, no admin rights needed)
+// ---------------------------------------------------------------------------
+
+const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "ShutdownTimer";
+
+#[tauri::command]
+fn set_autostart(enabled: bool) -> Result<(), String> {
+    if enabled {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let value = format!("\"{}\"", exe.display());
+        run_hidden(
+            "reg",
+            &["add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/d", &value, "/f"],
+        )
+    } else {
+        // Deleting a missing value is fine; ignore the error.
+        let _ = run_hidden("reg", &["delete", RUN_KEY, "/v", RUN_VALUE, "/f"]);
+        Ok(())
+    }
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    run_hidden("reg", &["query", RUN_KEY, "/v", RUN_VALUE]).is_ok()
+}
+
+// ---------------------------------------------------------------------------
 // Window helpers
 // ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn toggle_main(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(main) = app.get_webview_window("main") {
+        if main.is_visible().unwrap_or(false) {
+            main.hide().map_err(|e| e.to_string())?;
+        } else {
+            show_main_window(&app);
+        }
+    }
+    Ok(())
+}
 
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
@@ -218,6 +325,37 @@ fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
 }
 
 // ---------------------------------------------------------------------------
+// Global hotkey: Ctrl+Shift+S shows or hides the main window
+// ---------------------------------------------------------------------------
+
+#[cfg(windows)]
+fn spawn_hotkey_listener(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            RegisterHotKey, MOD_CONTROL, MOD_SHIFT,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+
+        unsafe {
+            // 'S' key with Ctrl+Shift. If another app owns it, we just skip.
+            if RegisterHotKey(std::ptr::null_mut(), 1, MOD_CONTROL | MOD_SHIFT, 0x53) == 0 {
+                return;
+            }
+
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                if msg.message == WM_HOTKEY {
+                    let _ = app.emit("hotkey-toggle", ());
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn spawn_hotkey_listener(_app: tauri::AppHandle) {}
+
+// ---------------------------------------------------------------------------
 // App entry
 // ---------------------------------------------------------------------------
 
@@ -227,6 +365,7 @@ pub fn run() {
         .setup(|app| {
             create_mini_window(app.handle())?;
             create_tray(app.handle())?;
+            spawn_hotkey_listener(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -242,8 +381,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             schedule_action,
             cancel_action,
+            system_status,
             show_mini,
-            hide_mini
+            hide_mini,
+            set_autostart,
+            get_autostart,
+            toggle_main
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

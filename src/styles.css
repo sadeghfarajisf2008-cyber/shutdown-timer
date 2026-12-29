@@ -20,7 +20,7 @@ body {
   background: radial-gradient(120% 90% at 50% 0%, #17203a 0%, var(--bg) 58%);
   color: var(--text);
   min-height: 100vh;
-  overflow: hidden;
+  overflow-y: auto;
   user-select: none;
 }
 .glow {
@@ -449,4 +449,184 @@ button:focus-visible, input:focus-visible {
 
 .mini-btn:hover {
   background: rgba(255, 255, 255, 0.13);
+}
+
+/* Automation section: weekly repeat, idle detection, battery rule */
+.automation {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.automation summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+  list-style: none;
+}
+
+.automation summary::-webkit-details-marker {
+  display: none;
+}
+
+.automation summary::after {
+  content: "▾";
+  float: right;
+  color: var(--muted);
+}
+
+.auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.auto-row strong {
+  font-size: 13.5px;
+}
+
+.auto-row p {
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 26px;
+  cursor: pointer;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 0.18s ease;
+}
+
+.switch span::before {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.18s ease;
+}
+
+.switch input:checked + span {
+  background: linear-gradient(135deg, #ff4d6d, #ff8a3d);
+}
+
+.switch input:checked + span::before {
+  transform: translateX(20px);
+}
+
+.day-chips {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.day-chips button {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 0;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.day-chips button.active {
+  color: #ffffff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #ff4d6d, #ff8a3d);
+}
+
+.auto-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.auto-input input {
+  width: 64px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 8px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.auto-status {
+  color: #ffb199;
+  font-size: 12px;
+  margin-top: 13px;
+  line-height: 1.5;
+}
+
+/* Light theme */
+body.light {
+  --bg: #eef1f8;
+  --card: rgba(255, 255, 255, 0.65);
+  --border: rgba(20, 30, 60, 0.12);
+  --text: #141b2e;
+  --muted: #5b657d;
+  background: radial-gradient(120% 90% at 50% 0%, #ffffff 0%, var(--bg) 58%);
+}
+
+body.light .glow {
+  opacity: 0.25;
+}
+
+body.light .schedule-tabs,
+body.light .minutes-box,
+body.light .time-box,
+body.light .auto-input input {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+body.light .preset,
+body.light .secondary,
+body.light .cancel,
+body.light .day-chips button {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+body.light .time-box input {
+  color-scheme: light;
+}
+
+/* Right-to-left layout for Persian */
+[dir="rtl"] .automation summary::after {
+  float: left;
+}
+
+[dir="rtl"] body,
+body[dir="rtl"] {
+  font-family: "Segoe UI Variable", "Segoe UI", Tahoma, system-ui, sans-serif;
 }
