@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shutdown Timer</title>
+    <script type="module" src="/main.js" defer></script>
+  </head>
+
+  <body>
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+
+    <main class="app">
+      <div class="power-icon">⏻</div>
+      <h1>Shutdown Timer</h1>
+      <p class="subtitle">Schedule your PC to turn off</p>
+
+      <section class="modes">
+        <button class="mode-btn active" data-mode="shutdown">⏻ Shutdown</button>
+        <button class="mode-btn" data-mode="restart">↻ Restart</button>
+        <button class="mode-btn" data-mode="sleep">☾ Sleep</button>
+      </section>
+
+      <section class="card">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 200 200">
+            <circle class="ring-bg" cx="100" cy="100" r="88" />
+            <circle id="ring-progress" cx="100" cy="100" r="88" />
+          </svg>
+          <div class="ring-center">
+            <div id="countdown">--:--:--</div>
+            <p id="status">No action scheduled</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="presets">
+        <button class="preset-btn" data-minutes="5">5</button>
+        <button class="preset-btn" data-minutes="15">15</button>
+        <button class="preset-btn" data-minutes="30">30</button>
+        <button class="preset-btn" data-minutes="60">60</button>
+        <button class="preset-btn" data-minutes="120">120</button>
+      </section>
+      <p class="presets-label">minutes</p>
+
+      <section class="custom">
+        <label for="minutes-input">Or choose minutes:</label>
+        <input id="slider" type="range" min="1" max="180" value="30" />
+        <div class="custom-row">
+          <input id="minutes-input" type="number" min="1" max="1440" value="30" />
+          <button id="start-btn">▶ Start</button>
+        </div>
+      </section>
+
+      <button id="cancel-btn">✕ Cancel</button>
+    </main>
+  </body>
+</html>
