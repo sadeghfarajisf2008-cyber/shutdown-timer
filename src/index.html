@@ -1,60 +1,149 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="stylesheet" href="styles.css" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shutdown Timer</title>
-    <script type="module" src="/main.js" defer></script>
-  </head>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shutdown Timer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Soft colored glows behind the glass cards -->
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
 
-  <body>
-    <div class="glow glow-1"></div>
-    <div class="glow glow-2"></div>
+  <main class="app">
 
-    <main class="app">
-      <div class="power-icon">⏻</div>
-      <h1>Shutdown Timer</h1>
-      <p class="subtitle">Schedule your PC to turn off</p>
-
-      <section class="modes">
-        <button class="mode-btn active" data-mode="shutdown">⏻ Shutdown</button>
-        <button class="mode-btn" data-mode="restart">↻ Restart</button>
-        <button class="mode-btn" data-mode="sleep">☾ Sleep</button>
-      </section>
-
-      <section class="card">
-        <div class="ring-wrap">
-          <svg class="ring" viewBox="0 0 200 200">
-            <circle class="ring-bg" cx="100" cy="100" r="88" />
-            <circle id="ring-progress" cx="100" cy="100" r="88" />
+    <!-- Header: logo, name, status, version -->
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.2" stroke-linecap="round">
+            <path d="M12 3v8" />
+            <path d="M6.3 6.5a8 8 0 1 0 11.4 0" />
           </svg>
-          <div class="ring-center">
-            <div id="countdown">--:--:--</div>
-            <p id="status">No action scheduled</p>
+        </div>
+        <div>
+          <h1>Shutdown Timer</h1>
+          <p id="readyText"><span class="dot"></span> Ready</p>
+        </div>
+      </div>
+      <span class="version">v2.0</span>
+    </header>
+
+    <!-- Power action selector -->
+    <nav class="modes" aria-label="Power action">
+      <button class="mode active" data-mode="shutdown" type="button">
+        ⏻<span>Shutdown</span>
+      </button>
+      <button class="mode" data-mode="restart" type="button">
+        ↻<span>Restart</span>
+      </button>
+      <button class="mode" data-mode="sleep" type="button">
+        ☾<span>Sleep</span>
+      </button>
+      <button class="mode" data-mode="hibernate" type="button">
+        ❄<span>Hibernate</span>
+      </button>
+      <button class="mode" data-mode="lock" type="button">
+        🔒<span>Lock</span>
+      </button>
+    </nav>
+
+    <!-- Countdown ring -->
+    <section class="timer-card">
+      <div class="ring-wrap" id="ringWrap">
+        <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ff4d6d" />
+              <stop offset="55%" stop-color="#ff6b4a" />
+              <stop offset="100%" stop-color="#ffb347" />
+            </linearGradient>
+          </defs>
+          <circle class="ring-bg" cx="110" cy="110" r="96" />
+          <circle class="ring-progress" id="ringProgress" cx="110" cy="110" r="96" />
+        </svg>
+
+        <div class="ring-center">
+          <div class="power-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round">
+              <path d="M12 3v8" />
+              <path d="M6.3 6.5a8 8 0 1 0 11.4 0" />
+            </svg>
           </div>
+          <div class="countdown" id="countdown">00:30:00</div>
+          <div class="status" id="status">Choose a time and press Start</div>
+          <div class="target" id="targetText"></div>
         </div>
-      </section>
+      </div>
 
-      <section class="presets">
-        <button class="preset-btn" data-minutes="5">5</button>
-        <button class="preset-btn" data-minutes="15">15</button>
-        <button class="preset-btn" data-minutes="30">30</button>
-        <button class="preset-btn" data-minutes="60">60</button>
-        <button class="preset-btn" data-minutes="120">120</button>
-      </section>
-      <p class="presets-label">minutes</p>
+      <!-- Warning banner, shown in the last minute -->
+      <div class="warning" id="warning" hidden>
+        <strong>⚠ Action in less than 1 minute</strong>
+        <button id="snoozeBtn" type="button">+10 min</button>
+      </div>
+    </section>
 
-      <section class="custom">
-        <label for="minutes-input">Or choose minutes:</label>
-        <input id="slider" type="range" min="1" max="180" value="30" />
-        <div class="custom-row">
-          <input id="minutes-input" type="number" min="1" max="1440" value="30" />
-          <button id="start-btn">▶ Start</button>
+    <!-- Controls -->
+    <section class="controls">
+
+      <!-- Schedule type: countdown or exact clock time -->
+      <div class="schedule-tabs" role="tablist" aria-label="Schedule type">
+        <button id="countdownTab" class="schedule-tab active" type="button">
+          Countdown
+        </button>
+        <button id="atTimeTab" class="schedule-tab" type="button">
+          At time
+        </button>
+      </div>
+
+      <!-- Countdown panel: presets, slider, minutes input -->
+      <div id="countdownPanel">
+        <div class="presets">
+          <button class="preset" data-minutes="5" type="button">5</button>
+          <button class="preset" data-minutes="15" type="button">15</button>
+          <button class="preset active" data-minutes="30" type="button">30</button>
+          <button class="preset" data-minutes="60" type="button">60</button>
+          <button class="preset" data-minutes="120" type="button">120</button>
         </div>
-      </section>
 
-      <button id="cancel-btn">✕ Cancel</button>
-    </main>
-  </body>
+        <div class="slider-row">
+          <input id="minutesSlider" type="range" min="1" max="480" value="30" />
+          <label class="minutes-box">
+            <input id="minutesInput" type="number" min="1" max="10080" value="30" />
+            <span>min</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Exact time panel -->
+      <div id="atTimePanel" hidden>
+        <label class="time-box">
+          <span>Action time</span>
+          <input id="timeInput" type="time" value="23:30" />
+        </label>
+        <p class="hint" id="atTimeHint"></p>
+      </div>
+
+      <!-- Main actions -->
+      <button id="startBtn" class="start" type="button">⏻ Start</button>
+
+      <div class="secondary-actions">
+        <button id="pauseBtn" class="secondary" type="button" disabled>Pause</button>
+        <button id="addBtn" class="secondary" type="button" disabled>+10 min</button>
+        <button id="cancelBtn" class="cancel" type="button" disabled>Cancel</button>
+      </div>
+
+      <p class="footnote">
+        Keep the app running until the action fires.
+        Tray mode comes in the next stage.
+      </p>
+    </section>
+
+  </main>
+
+  <script src="main.js"></script>
+</body>
 </html>
