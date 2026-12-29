@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Shutdown Timer",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "identifier": "com.msf.shutdown-timer",
   "build": {
     "frontendDist": "../src"

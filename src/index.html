@@ -127,10 +127,23 @@
 
       <!-- Exact time panel -->
       <div id="atTimePanel" hidden>
-        <label class="time-box">
-          <span data-i18n="actionTime">Action time</span>
-          <input id="timeInput" type="time" value="23:30" />
-        </label>
+        <div class="clock-picker">
+          <div class="clock-digital">
+            <button id="clockHour" class="clock-part active" type="button">11</button>
+            <span>:</span>
+            <button id="clockMinute" class="clock-part" type="button">30</button>
+            <div class="period-toggle">
+              <button id="amBtn" type="button">AM</button>
+              <button id="pmBtn" class="active" type="button">PM</button>
+            </div>
+          </div>
+          <div id="clockDial" class="clock-dial" aria-label="Choose action time">
+            <div class="clock-center"></div>
+            <div id="clockHand" class="clock-hand"></div>
+            <div id="clockKnob" class="clock-knob"></div>
+          </div>
+          <input id="timeInput" type="hidden" value="23:30" />
+        </div>
         <p class="hint" id="atTimeHint"></p>
       </div>
 

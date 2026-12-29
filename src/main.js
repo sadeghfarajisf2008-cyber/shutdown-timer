@@ -441,6 +441,123 @@ setInterval(() => {
   if (automationArmed) checkAutomation();
 }, 5000);
 
+// --- Analog clock picker (Google Clock style) ---
+let clockMode = "hour"; // "hour" | "minute"
+let clockHour12 = 11;
+let clockMinuteValue = 30;
+let clockPeriod = "PM";
+let clockDragging = false;
+
+function syncClockToInput() {
+  let hour24 = clockHour12 % 12;
+  if (clockPeriod === "PM") hour24 += 12;
+  $("timeInput").value =
+    `${String(hour24).padStart(2, "0")}:${String(clockMinuteValue).padStart(2, "0")}`;
+}
+
+function syncClockFromInput() {
+  const [hh, mm] = ($("timeInput").value || "23:30").split(":").map(Number);
+  clockPeriod = hh >= 12 ? "PM" : "AM";
+  clockHour12 = hh % 12 === 0 ? 12 : hh % 12;
+  clockMinuteValue = mm || 0;
+  renderClock();
+}
+
+function renderClock() {
+  $("clockHour").textContent = String(clockHour12);
+  $("clockMinute").textContent = String(clockMinuteValue).padStart(2, "0");
+  $("clockHour").classList.toggle("active", clockMode === "hour");
+  $("clockMinute").classList.toggle("active", clockMode === "minute");
+  $("amBtn").classList.toggle("active", clockPeriod === "AM");
+  $("pmBtn").classList.toggle("active", clockPeriod === "PM");
+
+  const dial = $("clockDial");
+  dial.querySelectorAll(".clock-number").forEach((el) => el.remove());
+
+  const values = clockMode === "hour"
+    ? [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+  const selected = clockMode === "hour" ? clockHour12 : clockMinuteValue;
+  const radius = 88;
+  const center = 116;
+
+  values.forEach((value, index) => {
+    const angle = (index * 30 - 90) * Math.PI / 180;
+    const el = document.createElement("div");
+    el.className = "clock-number" + (value === selected ? " selected" : "");
+    el.textContent = clockMode === "minute" ? String(value).padStart(2, "0") : String(value);
+    el.style.left = `${center + radius * Math.cos(angle)}px`;
+    el.style.top = `${center + radius * Math.sin(angle)}px`;
+    dial.appendChild(el);
+  });
+
+  const handAngle = clockMode === "hour"
+    ? (clockHour12 % 12) * 30
+    : clockMinuteValue * 6;
+  $("clockHand").style.transform = `rotate(${handAngle}deg)`;
+
+  const knobAngle = (handAngle - 90) * Math.PI / 180;
+  $("clockKnob").style.left = `${center + radius * Math.cos(knobAngle)}px`;
+  $("clockKnob").style.top = `${center + radius * Math.sin(knobAngle)}px`;
+
+  syncClockToInput();
+  refreshIdlePreview();
+}
+
+function setClockFromPointer(event) {
+  if (state !== "idle") return;
+  const rect = $("clockDial").getBoundingClientRect();
+  const x = event.clientX - rect.left - rect.width / 2;
+  const y = event.clientY - rect.top - rect.height / 2;
+  let angle = Math.atan2(y, x) * 180 / Math.PI + 90;
+  if (angle < 0) angle += 360;
+
+  if (clockMode === "hour") {
+    const hour = Math.round(angle / 30) % 12;
+    clockHour12 = hour === 0 ? 12 : hour;
+  } else {
+    clockMinuteValue = Math.round(angle / 6) % 60;
+  }
+  renderClock();
+  saveSettings();
+}
+
+$("clockDial").addEventListener("pointerdown", (event) => {
+  clockDragging = true;
+  $("clockDial").setPointerCapture(event.pointerId);
+  setClockFromPointer(event);
+});
+$("clockDial").addEventListener("pointermove", (event) => {
+  if (clockDragging) setClockFromPointer(event);
+});
+$("clockDial").addEventListener("pointerup", () => {
+  clockDragging = false;
+  // After choosing the hour, move on to minutes like Google Clock.
+  if (clockMode === "hour") {
+    clockMode = "minute";
+    renderClock();
+  }
+});
+
+$("clockHour").addEventListener("click", () => {
+  clockMode = "hour";
+  renderClock();
+});
+$("clockMinute").addEventListener("click", () => {
+  clockMode = "minute";
+  renderClock();
+});
+$("amBtn").addEventListener("click", () => {
+  clockPeriod = "AM";
+  renderClock();
+  saveSettings();
+});
+$("pmBtn").addEventListener("click", () => {
+  clockPeriod = "PM";
+  renderClock();
+  saveSettings();
+});
+
 // --- Language (English / Persian), theme, and saved settings ---
 const I18N = {
   en: {
@@ -584,6 +701,7 @@ listen("hotkey-toggle", async () => {
 });
 
 loadSettings();
+syncClockFromInput();
 applyTheme();
 applyLanguage();
 refreshAutostart();
