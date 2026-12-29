@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shutdown Timer Mini</title>
+  <link rel="stylesheet" href="mini.css" />
+</head>
+<body>
+  <!-- Floating mini timer. Drag anywhere on the card to move it. -->
+  <main class="mini" data-tauri-drag-region>
+    <div class="mini-logo" aria-hidden="true">⏻</div>
+
+    <div class="mini-text">
+      <div class="mini-status" id="miniStatus">No timer running</div>
+      <div class="mini-countdown" id="miniCountdown">--:--:--</div>
+      <div class="mini-bar">
+        <div class="mini-bar-fill" id="miniBarFill"></div>
+      </div>
+    </div>
+
+    <div class="mini-actions">
+      <button id="miniPause" type="button" title="Pause or resume">⏸</button>
+      <button id="miniAdd" type="button" title="Add 10 minutes">+10</button>
+      <button id="miniCancel" type="button" title="Cancel timer">✕</button>
+      <button id="miniHide" type="button" title="Hide mini timer">—</button>
+    </div>
+  </main>
+
+  <script src="mini.js"></script>
+</body>
+</html>

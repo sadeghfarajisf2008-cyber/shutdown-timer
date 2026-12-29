@@ -2,6 +2,7 @@
 // Sections: state, helpers, preview, timer engine, actions, event wiring
 
 const { invoke } = window.__TAURI__.core;
+const { listen, emit } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
 const CIRCUMFERENCE = 2 * Math.PI * 96;
@@ -40,6 +41,27 @@ function setRing(fraction) {
   progress.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - f));
   // Hide the round line cap dot while the ring is still empty.
   progress.style.opacity = f === 0 ? "0" : "1";
+}
+
+// Send the current countdown to the floating mini timer window.
+function emitMiniState() {
+  let countdownText = $("countdown").textContent;
+  let progress = 0;
+  let urgent = false;
+
+  if (state === "running" && deadlineMs) {
+    const remainingSec = Math.max(0, (deadlineMs - Date.now()) / 1000);
+    progress = Math.min(1, Math.max(0, 1 - remainingSec / totalSeconds));
+    urgent = remainingSec <= 60;
+  }
+
+  emit("timer-state", {
+    status: $("status").textContent,
+    countdown: countdownText,
+    progress,
+    urgent,
+    paused: state === "paused",
+  });
 }
 
 function selectedMinutes() {
@@ -127,6 +149,8 @@ function tick() {
     if (!warned) { warned = true; beep(); }
   }
 
+  emitMiniState();
+
   if (remainingMs <= 0) {
     stopTicking();
     state = "idle";
@@ -184,6 +208,7 @@ async function cancel() {
   setControls();
   refreshIdlePreview();
   $("status").textContent = "Cancelled";
+  emitMiniState();
 }
 
 async function pauseOrResume() {
@@ -197,6 +222,7 @@ async function pauseOrResume() {
       $("warning").hidden = true;
       $("ringWrap").classList.remove("urgent");
       setControls();
+      emitMiniState();
     } else if (state === "paused") {
       const seconds = Math.ceil(pausedRemainingMs / 1000);
       pausedRemainingMs = null;
@@ -273,5 +299,28 @@ $("snoozeBtn").addEventListener("click", () => addMinutes(10));
 // Keep the "At time" preview fresh while idle.
 setInterval(() => { if (scheduleType === "atTime") refreshIdlePreview(); }, 1000);
 
+// --- Mini window and tray wiring ---
+$("miniBtn").addEventListener("click", async () => {
+  try {
+    await invoke("show_mini");
+    emitMiniState();
+  } catch (err) {
+    $("status").textContent = `Error: ${err}`;
+  }
+});
+
+// Buttons pressed inside the mini window.
+listen("mini-action", (event) => {
+  if (event.payload === "pause") pauseOrResume();
+  if (event.payload === "add") addMinutes(10);
+  if (event.payload === "cancel") cancel();
+});
+
+// "Cancel timer" chosen from the system tray menu.
+listen("tray-cancel", () => {
+  if (state !== "idle") cancel();
+});
+
 setControls();
 refreshIdlePreview();
+emitMiniState();
