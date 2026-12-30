@@ -1,6 +1,6 @@
 [package]
 name = "shutdown-timer"
-version = "2.0.0"
+version = "2.1.0"
 description = "Lightweight Windows power timer with countdown, analog clock, idle detection, and battery rules"
 authors = ["Sadegh"]
 edition = "2024"
