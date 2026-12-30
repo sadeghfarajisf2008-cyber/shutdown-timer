@@ -1,8 +1,8 @@
 [package]
 name = "shutdown-timer"
 version = "2.0.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Lightweight Windows power timer with countdown, analog clock, idle detection, and battery rules"
+authors = ["Sadegh"]
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -20,14 +20,14 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # "tray-icon" enables the system tray support used in v2 stage 2.
 tauri = { version = "2", features = ["tray-icon"] }
-tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# Direct Windows APIs for idle time and battery status (v2 stage 3).
+# Direct Windows APIs for idle time, battery status, and power actions.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
     "Win32_System_Power",
+    "Win32_System_Shutdown",
     "Win32_System_SystemInformation",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
@@ -38,6 +38,6 @@ windows-sys = { version = "0.59", features = [
 [profile.release]
 codegen-units = 1
 lto = true
-opt-level = 3
+opt-level = "z"
 panic = "abort"
 strip = true

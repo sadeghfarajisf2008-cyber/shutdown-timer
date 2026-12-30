@@ -1,9 +1,9 @@
 // Shutdown Timer v2 - Rust core
 // Sections: hidden command runner, power actions, scheduler, cancel,
-// mini window commands, system tray, app entry
+// system status, mini window commands, autostart, tray, hotkey, app entry
 
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::menu::{Menu, MenuItem};
@@ -16,8 +16,13 @@ use std::os::windows::process::CommandExt;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// Incremented on every schedule/cancel so stale timer threads exit quietly.
-static GENERATION: AtomicU64 = AtomicU64::new(0);
+/// Generation counter paired with a Condvar so timer threads sleep with zero
+/// CPU wakeups until either the deadline arrives or a new schedule/cancel wakes them.
+static SCHEDULER: OnceLock<(Mutex<u64>, Condvar)> = OnceLock::new();
+
+fn scheduler() -> &'static (Mutex<u64>, Condvar) {
+    SCHEDULER.get_or_init(|| (Mutex::new(0), Condvar::new()))
+}
 
 // ---------------------------------------------------------------------------
 // Hidden command runner
@@ -45,14 +50,46 @@ fn run_hidden(program: &str, args: &[&str]) -> Result<(), String> {
 // Power actions
 // ---------------------------------------------------------------------------
 
+#[cfg(windows)]
+fn suspend_system(hibernate: bool) -> Result<(), String> {
+    use windows_sys::Win32::System::Power::SetSuspendState;
+    let ok = unsafe { SetSuspendState(if hibernate { 1 } else { 0 }, 0, 0) };
+    if ok != 0 {
+        Ok(())
+    } else {
+        Err("Failed to change system power state".into())
+    }
+}
+
+#[cfg(not(windows))]
+fn suspend_system(_hibernate: bool) -> Result<(), String> {
+    Err("Power actions are only supported on Windows".into())
+}
+
+#[cfg(windows)]
+fn lock_workstation() -> Result<(), String> {
+    use windows_sys::Win32::System::Shutdown::LockWorkStation;
+    let ok = unsafe { LockWorkStation() };
+    if ok != 0 {
+        Ok(())
+    } else {
+        Err("Failed to lock workstation".into())
+    }
+}
+
+#[cfg(not(windows))]
+fn lock_workstation() -> Result<(), String> {
+    Err("Lock action is only supported on Windows".into())
+}
+
 fn execute_action(mode: &str) -> Result<(), String> {
     match mode {
         // Graceful: no /f, so apps can still prompt to save work.
         "shutdown" => run_hidden("shutdown", &["/s", "/t", "0"]),
         "restart" => run_hidden("shutdown", &["/r", "/t", "0"]),
-        "sleep" => run_hidden("rundll32", &["powrprof.dll,SetSuspendState", "0,1,0"]),
-        "hibernate" => run_hidden("rundll32", &["powrprof.dll,SetSuspendState", "1,1,0"]),
-        "lock" => run_hidden("rundll32", &["user32.dll,LockWorkStation"]),
+        "sleep" => suspend_system(false),
+        "hibernate" => suspend_system(true),
+        "lock" => lock_workstation(),
         other => Err(format!("Unknown mode: {other}")),
     }
 }
@@ -62,8 +99,8 @@ fn execute_action(mode: &str) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 
 /// Schedule a power action after `seconds` (1 second ..= 7 days).
-/// The timer lives in Rust on a monotonic clock, so changing the Windows
-/// clock does not break a running countdown.
+/// The timer lives in Rust on a monotonic clock and blocks on a Condvar,
+/// so it uses zero CPU while waiting and survives Windows clock changes.
 #[tauri::command]
 fn schedule_action(mode: String, seconds: u64) -> Result<(), String> {
     if !(1..=7 * 24 * 60 * 60).contains(&seconds) {
@@ -77,29 +114,50 @@ fn schedule_action(mode: String, seconds: u64) -> Result<(), String> {
         return Err(format!("Unknown mode: {mode}"));
     }
 
-    let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let (lock, cvar) = scheduler();
+    let generation = {
+        let mut current_gen = lock.lock().unwrap_or_else(|e| e.into_inner());
+        *current_gen += 1;
+        cvar.notify_all();
+        *current_gen
+    };
+
     let deadline = Instant::now() + Duration::from_secs(seconds);
 
-    std::thread::spawn(move || loop {
-        if GENERATION.load(Ordering::SeqCst) != generation {
-            return; // cancelled or replaced
-        }
+    std::thread::spawn(move || {
+        let (lock, cvar) = scheduler();
+        let mut current_gen = lock.lock().unwrap_or_else(|e| e.into_inner());
 
-        let now = Instant::now();
-        if now >= deadline {
-            let _ = execute_action(&mode);
-            return;
-        }
+        loop {
+            if *current_gen != generation {
+                return; // cancelled or replaced
+            }
 
-        let remaining = deadline - now;
-        std::thread::sleep(remaining.min(Duration::from_millis(200)));
+            let now = Instant::now();
+            if now >= deadline {
+                drop(current_gen);
+                let _ = execute_action(&mode);
+                return;
+            }
+
+            let remaining = deadline - now;
+            let (guard, _) = cvar
+                .wait_timeout(current_gen, remaining)
+                .unwrap_or_else(|e| e.into_inner());
+            current_gen = guard;
+        }
     });
 
     Ok(())
 }
 
 fn cancel_timer() {
-    GENERATION.fetch_add(1, Ordering::SeqCst);
+    let (lock, cvar) = scheduler();
+    {
+        let mut current_gen = lock.lock().unwrap_or_else(|e| e.into_inner());
+        *current_gen += 1;
+        cvar.notify_all();
+    }
 
     // Also clear any shutdown scheduled by older versions / other tools.
     let _ = run_hidden("shutdown", &["/a"]);
@@ -179,15 +237,20 @@ fn system_status() -> SystemStatus {
 }
 
 // ---------------------------------------------------------------------------
-// Mini window commands
+// Mini window commands (lazy creation to save WebView2 RAM on startup)
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-fn show_mini(app: tauri::AppHandle) -> Result<(), String> {
+async fn show_mini(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(mini) = app.get_webview_window("mini") {
         mini.show().map_err(|e| e.to_string())?;
         mini.set_focus().map_err(|e| e.to_string())?;
+    } else {
+        let mini = create_mini_window(&app).map_err(|e| e.to_string())?;
+        mini.show().map_err(|e| e.to_string())?;
+        mini.set_focus().map_err(|e| e.to_string())?;
     }
+    let _ = app.emit("mini-visibility", true);
     Ok(())
 }
 
@@ -196,6 +259,7 @@ fn hide_mini(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(mini) = app.get_webview_window("mini") {
         mini.hide().map_err(|e| e.to_string())?;
     }
+    let _ = app.emit("mini-visibility", false);
     Ok(())
 }
 
@@ -228,8 +292,16 @@ fn get_autostart() -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Window helpers
+// Window & tray helpers
 // ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn set_tray_tooltip(app: tauri::AppHandle, text: String) -> Result<(), String> {
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        tray.set_tooltip(Some(text)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
 
 #[tauri::command]
 fn toggle_main(app: tauri::AppHandle) -> Result<(), String> {
@@ -251,7 +323,7 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
-fn create_mini_window(app: &tauri::AppHandle) -> tauri::Result<()> {
+fn create_mini_window(app: &tauri::AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     let mini = WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("mini.html".into()))
         .title("Shutdown Timer Mini")
         .inner_size(340.0, 92.0)
@@ -272,7 +344,7 @@ fn create_mini_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         let _ = mini.set_position(tauri::PhysicalPosition::new(x, y));
     }
 
-    Ok(())
+    Ok(mini)
 }
 
 // ---------------------------------------------------------------------------
@@ -294,7 +366,10 @@ fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main_window(app),
             "mini" => {
-                let _ = show_mini(app.clone());
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = show_mini(handle).await;
+                });
             }
             "cancel" => {
                 cancel_timer();
@@ -363,7 +438,6 @@ fn spawn_hotkey_listener(_app: tauri::AppHandle) {}
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            create_mini_window(app.handle())?;
             create_tray(app.handle())?;
             spawn_hotkey_listener(app.handle().clone());
             Ok(())
@@ -386,7 +460,8 @@ pub fn run() {
             hide_mini,
             set_autostart,
             get_autostart,
-            toggle_main
+            toggle_main,
+            set_tray_tooltip
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

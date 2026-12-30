@@ -88,8 +88,8 @@
 
       <!-- Warning banner, shown in the last minute -->
       <div class="warning" id="warning" hidden>
-        <strong>⚠ Action in less than 1 minute</strong>
-        <button id="snoozeBtn" type="button">+10 min</button>
+        <strong data-i18n="warningText">⚠ Action in less than 1 minute</strong>
+        <button id="snoozeBtn" type="button" data-i18n="plus10">+10 min</button>
       </div>
     </section>
 
@@ -120,7 +120,7 @@
           <input id="minutesSlider" type="range" min="1" max="480" value="30" />
           <label class="minutes-box">
             <input id="minutesInput" type="number" min="1" max="10080" value="30" />
-            <span>min</span>
+            <span data-i18n="minUnit">min</span>
           </label>
         </div>
       </div>
@@ -151,12 +151,12 @@
       <button id="startBtn" class="start" type="button">⏻ Start</button>
 
       <div class="secondary-actions">
-        <button id="pauseBtn" class="secondary" type="button" disabled>Pause</button>
-        <button id="addBtn" class="secondary" type="button" disabled>+10 min</button>
-        <button id="cancelBtn" class="cancel" type="button" disabled>Cancel</button>
+        <button id="pauseBtn" class="secondary" type="button" disabled data-i18n="pause">Pause</button>
+        <button id="addBtn" class="secondary" type="button" disabled data-i18n="plus10">+10 min</button>
+        <button id="cancelBtn" class="cancel" type="button" disabled data-i18n="cancel">Cancel</button>
       </div>
 
-      <p class="footnote">
+      <p class="footnote" data-i18n="footnote">
         Closing the window keeps the timer running in the system tray.
       </p>
 
@@ -167,7 +167,7 @@
         <div class="auto-row">
           <div>
             <strong data-i18n="weekly">Weekly repeat</strong>
-            <p>Repeat the exact-time schedule on selected days.</p>
+            <p data-i18n="weeklyHint">Repeat the exact-time schedule on selected days.</p>
           </div>
           <label class="switch">
             <input id="weeklyToggle" type="checkbox" />
@@ -175,19 +175,19 @@
           </label>
         </div>
         <div class="day-chips" id="dayChips">
-          <button type="button" data-day="0">Su</button>
-          <button type="button" data-day="1" class="active">Mo</button>
-          <button type="button" data-day="2" class="active">Tu</button>
-          <button type="button" data-day="3" class="active">We</button>
-          <button type="button" data-day="4" class="active">Th</button>
-          <button type="button" data-day="5" class="active">Fr</button>
-          <button type="button" data-day="6">Sa</button>
+          <button type="button" data-day="0" data-i18n="day0">Su</button>
+          <button type="button" data-day="1" class="active" data-i18n="day1">Mo</button>
+          <button type="button" data-day="2" class="active" data-i18n="day2">Tu</button>
+          <button type="button" data-day="3" class="active" data-i18n="day3">We</button>
+          <button type="button" data-day="4" class="active" data-i18n="day4">Th</button>
+          <button type="button" data-day="5" class="active" data-i18n="day5">Fr</button>
+          <button type="button" data-day="6" data-i18n="day6">Sa</button>
         </div>
 
         <div class="auto-row">
           <div>
             <strong data-i18n="idle">Idle detection</strong>
-            <p>Run the action after no mouse or keyboard input.</p>
+            <p data-i18n="idleHint">Run the action after no mouse or keyboard input.</p>
           </div>
           <label class="switch">
             <input id="idleToggle" type="checkbox" />
@@ -195,15 +195,15 @@
           </label>
         </div>
         <label class="auto-input">
-          <span>Idle for</span>
+          <span data-i18n="idleFor">Idle for</span>
           <input id="idleMinutes" type="number" min="1" max="480" value="30" />
-          <span>minutes</span>
+          <span data-i18n="minutesUnit">minutes</span>
         </label>
 
         <div class="auto-row">
           <div>
             <strong data-i18n="battery">Battery rule</strong>
-            <p>Run the action when battery falls to this level.</p>
+            <p data-i18n="batteryHint">Run the action when battery falls to this level.</p>
           </div>
           <label class="switch">
             <input id="batteryToggle" type="checkbox" />
@@ -211,7 +211,7 @@
           </label>
         </div>
         <label class="auto-input">
-          <span>Battery at</span>
+          <span data-i18n="batteryAt">Battery at</span>
           <input id="batteryPercent" type="number" min="1" max="100" value="15" />
           <span>%</span>
         </label>
@@ -227,7 +227,7 @@
           </label>
         </div>
 
-        <p class="auto-status" id="autoStatus">Automation is off.</p>
+        <p class="auto-status" id="autoStatus" data-i18n="autoOff">Automation is off.</p>
       </details>
     </section>
 

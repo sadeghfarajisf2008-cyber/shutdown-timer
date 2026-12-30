@@ -14,6 +14,9 @@ const pauseBtn = document.getElementById("miniPause");
 listen("timer-state", (event) => {
   const data = event.payload;
 
+  if (data.dir) {
+    document.documentElement.dir = data.dir;
+  }
   statusEl.textContent = data.status;
   countdownEl.textContent = data.countdown;
   countdownEl.classList.toggle("urgent", data.urgent);
@@ -38,3 +41,6 @@ document.getElementById("miniCancel").addEventListener("click", () => {
 document.getElementById("miniHide").addEventListener("click", () => {
   invoke("hide_mini");
 });
+
+// Ask the main window for the latest timer state once ready.
+emit("mini-ready");

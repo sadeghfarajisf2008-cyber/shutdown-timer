@@ -1,18 +1,102 @@
 // Shutdown Timer v2 - frontend logic
-// Sections: state, helpers, preview, timer engine, actions, event wiring
+// Sections: i18n, state, helpers, preview, timer engine, actions, event wiring
 
 const { invoke } = window.__TAURI__.core;
 const { listen, emit } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
 const CIRCUMFERENCE = 2 * Math.PI * 96;
-const MODE_LABELS = {
-  shutdown: "Shutdown",
-  restart: "Restart",
-  sleep: "Sleep",
-  hibernate: "Hibernate",
-  lock: "Lock",
+
+// --- Language (English / Persian), theme, and saved settings ---
+const I18N = {
+  en: {
+    shutdown: "Shutdown", restart: "Restart", sleep: "Sleep",
+    hibernate: "Hibernate", lock: "Lock",
+    countdown: "Countdown", atTime: "At time", actionTime: "Action time",
+    automation: "Automation", weekly: "Weekly repeat",
+    weeklyHint: "Repeat the exact-time schedule on selected days.",
+    idle: "Idle detection",
+    idleHint: "Run the action after no mouse or keyboard input.",
+    idleFor: "Idle for", minutesUnit: "minutes", minUnit: "min",
+    battery: "Battery rule",
+    batteryHint: "Run the action when battery falls to this level.",
+    batteryAt: "Battery at",
+    autostart: "Start with Windows",
+    autostartHint: "Launch quietly in the tray when you sign in. Hotkey: Ctrl+Shift+S",
+    autoOff: "Automation is off.",
+    ready: "Ready", running: "Timer running",
+    choose: "Choose a time and press Start",
+    start: "⏻ Start", pause: "Pause", resume: "Resume", cancel: "Cancel",
+    plus10: "+10 min",
+    warningText: "⚠ Action in less than 1 minute",
+    footnote: "Closing the window keeps the timer running in the system tray.",
+    cancelled: "Cancelled", paused: "Paused", scheduled: "scheduled",
+    now: "now…",
+    today: "today", tomorrow: "tomorrow",
+    at: "at", inWord: "in",
+    dayShort: "d",
+    day0: "Su", day1: "Mo", day2: "Tu", day3: "We", day4: "Th", day5: "Fr", day6: "Sa",
+    noBattery: "no battery", charging: "(charging)",
+    idleLimitReached: "Idle limit reached",
+    batteryLimitReached: "Battery limit reached",
+    noTimerMini: "No timer running",
+    errorPrefix: "Error",
+    autoErrorPrefix: "Automation error",
+    watching: (idleMin, batteryText) => `Watching: idle ${idleMin} min · ${batteryText}.`,
+    batteryText: (pct, charging) => `battery ${pct}%${charging ? " (charging)" : ""}`,
+    triggerMsg: (reason, modeName) => `${reason}. ${modeName} in 60 seconds.`,
+    langTitle: "Language", themeTitle: "Theme", miniTitle: "Show floating mini timer",
+  },
+  fa: {
+    shutdown: "خاموشی", restart: "ری‌استارت", sleep: "خواب",
+    hibernate: "هایبرنیت", lock: "قفل",
+    countdown: "شمارش معکوس", atTime: "ساعت دقیق", actionTime: "ساعت اجرا",
+    automation: "اتوماسیون", weekly: "تکرار هفتگی",
+    weeklyHint: "تکرار زمان‌بندی ساعت دقیق در روزهای انتخابی هفته.",
+    idle: "تشخیص بی‌کاری",
+    idleHint: "اجرای عملیات پس از مدتی بدون حرکت موس و کیبورد.",
+    idleFor: "بی‌کاری به مدت", minutesUnit: "دقیقه", minUnit: "دقیقه",
+    battery: "قانون باتری",
+    batteryHint: "اجرای عملیات وقتی شارژ به این درصد برسد.",
+    batteryAt: "شارژ روی",
+    autostart: "شروع با ویندوز",
+    autostartHint: "هنگام ورود به ویندوز بی‌صدا در Tray اجرا شود. میانبر: Ctrl+Shift+S",
+    autoOff: "اتوماسیون خاموش است.",
+    ready: "آماده", running: "تایمر در حال اجراست",
+    choose: "زمان را انتخاب کن و شروع را بزن",
+    start: "⏻ شروع", pause: "توقف", resume: "ادامه", cancel: "لغو",
+    plus10: "+۱۰ دقیقه",
+    warningText: "⚠ اجرا در کمتر از ۱ دقیقه",
+    footnote: "با بستن پنجره، تایمر در System Tray فعال می‌ماند.",
+    cancelled: "لغو شد", paused: "متوقف شد", scheduled: "زمان‌بندی شد",
+    now: "در حال اجرا…",
+    today: "امروز", tomorrow: "فردا",
+    at: "ساعت", inWord: "تا",
+    dayShort: "روز",
+    day0: "ی", day1: "د", day2: "س", day3: "چ", day4: "پ", day5: "ج", day6: "ش",
+    noBattery: "بدون باتری", charging: "(در حال شارژ)",
+    idleLimitReached: "حد بی‌کاری تکمیل شد",
+    batteryLimitReached: "حد باتری رسید",
+    noTimerMini: "تایمری فعال نیست",
+    errorPrefix: "خطا",
+    autoErrorPrefix: "خطای اتوماسیون",
+    watching: (idleMin, batteryText) => `در حال پایش: بی‌کاری ${idleMin} دقیقه · ${batteryText}.`,
+    batteryText: (pct, charging) => `باتری ${pct}%${charging ? " (در حال شارژ)" : ""}`,
+    triggerMsg: (reason, modeName) => `${reason}. ${modeName} تا ۶۰ ثانیه دیگر.`,
+    langTitle: "تغییر زبان", themeTitle: "تغییر تم", miniTitle: "نمایش مینی‌تایمر شناور",
+  },
 };
+
+let language = localStorage.getItem("language") || "en";
+let theme = localStorage.getItem("theme") || "dark";
+
+function t(key) {
+  return I18N[language][key] ?? I18N.en[key] ?? key;
+}
+
+function modeLabel(mode) {
+  return t(mode);
+}
 
 let currentMode = "shutdown";
 let scheduleType = "countdown"; // "countdown" | "atTime"
@@ -22,17 +106,36 @@ let deadlineMs = null;
 let pausedRemainingMs = null;
 let tickTimer = null;
 let warned = false;
+let weeklyRearmTimer = null;
+let lastTooltipUpdate = 0;
+let miniVisible = false;
+let saveSettingsTimer = null;
 
 function formatHMS(totalSec) {
   totalSec = Math.max(0, Math.ceil(totalSec));
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  return [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
+  const days = Math.floor(totalSec / 86400);
+  const rem = totalSec % 86400;
+  const h = Math.floor(rem / 3600);
+  const m = Math.floor((rem % 3600) / 60);
+  const s = rem % 60;
+  const hms = [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
+  return days > 0 ? `${days}${t("dayShort")} ${hms}` : hms;
 }
 
 function formatClock(date) {
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleTimeString(language === "fa" ? "fa-IR" : undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function setReadyBadge(text) {
+  const ready = $("readyText");
+  ready.innerHTML = "";
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  ready.appendChild(dot);
+  ready.appendChild(document.createTextNode(` ${text}`));
 }
 
 function setRing(fraction) {
@@ -43,9 +146,26 @@ function setRing(fraction) {
   progress.style.opacity = f === 0 ? "0" : "1";
 }
 
-// Send the current countdown to the floating mini timer window.
-function emitMiniState() {
-  let countdownText = $("countdown").textContent;
+function updateTrayTooltip(force = false) {
+  const now = Date.now();
+  if (!force && now - lastTooltipUpdate < 1000) return;
+  lastTooltipUpdate = now;
+
+  let text = "Shutdown Timer";
+  if (state === "running" && deadlineMs) {
+    const remainingSec = Math.max(0, (deadlineMs - now) / 1000);
+    text = `Shutdown Timer — ${modeLabel(currentMode)}: ${formatHMS(remainingSec)}`;
+  } else if (state === "paused") {
+    text = `Shutdown Timer — ${t("paused")}`;
+  }
+  invoke("set_tray_tooltip", { text }).catch(() => {});
+}
+
+// Send the current countdown to the floating mini timer window (only when visible).
+function emitMiniState(force = false) {
+  if (!force && !miniVisible) return;
+  const countdownText = state === "idle" ? "--:--:--" : $("countdown").textContent;
+  const statusText = state === "idle" ? t("noTimerMini") : $("status").textContent;
   let progress = 0;
   let urgent = false;
 
@@ -56,11 +176,12 @@ function emitMiniState() {
   }
 
   emit("timer-state", {
-    status: $("status").textContent,
+    status: statusText,
     countdown: countdownText,
     progress,
     urgent,
     paused: state === "paused",
+    dir: language === "fa" ? "rtl" : "ltr",
   });
 }
 
@@ -82,6 +203,7 @@ function atTimePlan() {
   const now = new Date();
   const weekly = $("weeklyToggle").checked;
   const days = selectedDays();
+  const locale = language === "fa" ? "fa-IR" : undefined;
 
   for (let offset = 0; offset <= 7; offset++) {
     const target = new Date(now);
@@ -92,9 +214,9 @@ function atTimePlan() {
     if (weekly && days.length > 0 && !days.includes(target.getDay())) continue;
 
     const dayLabel =
-      offset === 0 ? "today" :
-      offset === 1 ? "tomorrow" :
-      target.toLocaleDateString([], { weekday: "long" });
+      offset === 0 ? t("today") :
+      offset === 1 ? t("tomorrow") :
+      target.toLocaleDateString(locale, { weekday: "long" });
 
     return {
       seconds: Math.max(1, Math.round((target.getTime() - now.getTime()) / 1000)),
@@ -110,7 +232,7 @@ function atTimePlan() {
   return {
     seconds: Math.max(1, Math.round((target.getTime() - now.getTime()) / 1000)),
     target,
-    dayLabel: "tomorrow",
+    dayLabel: t("tomorrow"),
   };
 }
 
@@ -125,28 +247,35 @@ function refreshIdlePreview() {
     totalSeconds = plan.seconds;
     $("countdown").textContent = formatHMS(plan.seconds);
     $("atTimeHint").textContent =
-      `${MODE_LABELS[currentMode]} ${plan.dayLabel} at ${formatClock(plan.target)} · in ${formatHMS(plan.seconds)}`;
+      `${modeLabel(currentMode)} ${plan.dayLabel} ${t("at")} ${formatClock(plan.target)} · ${t("inWord")} ${formatHMS(plan.seconds)}`;
     $("targetText").textContent = "";
   }
   setRing(0);
-  $("status").textContent = "Choose a time and press Start";
+  $("status").textContent = t("choose");
 }
 
 function setControls() {
   const running = state === "running";
   const paused = state === "paused";
-  $("startBtn").disabled = running || paused;
-  $("pauseBtn").disabled = !(running || paused);
-  $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+  const locked = running || paused;
+
+  $("startBtn").disabled = locked;
+  $("pauseBtn").disabled = !locked;
+  $("pauseBtn").textContent = paused ? t("resume") : t("pause");
   $("addBtn").disabled = !running;
-  $("cancelBtn").disabled = !(running || paused);
-  document.querySelectorAll(".mode, .preset, .schedule-tab").forEach((el) => {
-    el.disabled = running || paused;
-    el.style.opacity = running || paused ? ".55" : "";
+  $("cancelBtn").disabled = !locked;
+
+  document.querySelectorAll(
+    ".mode, .preset, .schedule-tab, #amBtn, #pmBtn, #clockHour, #clockMinute, #dayChips button"
+  ).forEach((el) => {
+    el.disabled = locked;
+    el.style.opacity = locked ? ".55" : "";
   });
-  $("minutesSlider").disabled = running || paused;
-  $("minutesInput").disabled = running || paused;
-  $("timeInput").disabled = running || paused;
+
+  $("minutesSlider").disabled = locked;
+  $("minutesInput").disabled = locked;
+  $("timeInput").disabled = locked;
+  $("weeklyToggle").disabled = locked;
 }
 
 function beep() {
@@ -163,6 +292,13 @@ function beep() {
   } catch (_) { /* sound is optional */ }
 }
 
+function clearWeeklyRearm() {
+  if (weeklyRearmTimer) {
+    clearTimeout(weeklyRearmTimer);
+    weeklyRearmTimer = null;
+  }
+}
+
 function tick() {
   if (state !== "running" || !deadlineMs) return;
   const remainingMs = deadlineMs - Date.now();
@@ -177,20 +313,42 @@ function tick() {
   }
 
   emitMiniState();
+  updateTrayTooltip(false);
 
   if (remainingMs <= 0) {
+    const shouldRearmWeekly =
+      scheduleType === "atTime" &&
+      $("weeklyToggle").checked &&
+      selectedDays().length > 0 &&
+      ["lock", "sleep", "hibernate"].includes(currentMode);
+
     stopTicking();
     state = "idle";
-    $("status").textContent = `${MODE_LABELS[currentMode]} now…`;
+    deadlineMs = null;
+    $("status").textContent = `${modeLabel(currentMode)} ${t("now")}`;
     $("warning").hidden = true;
+    $("ringWrap").classList.remove("urgent");
+    setReadyBadge(t("ready"));
     setControls();
+    updateTrayTooltip(true);
+
+    // Re-arm the next weekly occurrence after the action fires (for lock/sleep/hibernate).
+    if (shouldRearmWeekly) {
+      clearWeeklyRearm();
+      weeklyRearmTimer = setTimeout(() => {
+        weeklyRearmTimer = null;
+        if (state === "idle" && $("weeklyToggle").checked && selectedDays().length > 0) {
+          schedule(atTimePlan().seconds).catch(() => {});
+        }
+      }, 5000);
+    }
   }
 }
 
 function startTicking() {
   stopTicking();
   tick();
-  tickTimer = setInterval(tick, 250);
+  tickTimer = setInterval(tick, 1000);
 }
 
 function stopTicking() {
@@ -199,17 +357,19 @@ function stopTicking() {
 }
 
 async function schedule(seconds) {
+  clearWeeklyRearm();
   await invoke("schedule_action", { mode: currentMode, seconds });
   totalSeconds = seconds;
   deadlineMs = Date.now() + seconds * 1000;
   warned = seconds <= 60;
   state = "running";
   const target = new Date(deadlineMs);
-  $("status").textContent = `${MODE_LABELS[currentMode]} scheduled`;
-  $("targetText").textContent = `at ${formatClock(target)}`;
-  $("readyText").innerHTML = '<span class="dot"></span> Timer running';
+  $("status").textContent = `${modeLabel(currentMode)} ${t("scheduled")}`;
+  $("targetText").textContent = `${t("at")} ${formatClock(target)}`;
+  setReadyBadge(t("running"));
   setControls();
   startTicking();
+  updateTrayTooltip(true);
 }
 
 async function start() {
@@ -219,11 +379,12 @@ async function start() {
       : atTimePlan().seconds;
     await schedule(seconds);
   } catch (err) {
-    $("status").textContent = `Error: ${err}`;
+    $("status").textContent = `${t("errorPrefix")}: ${err}`;
   }
 }
 
 async function cancel() {
+  clearWeeklyRearm();
   try { await invoke("cancel_action"); } catch (_) { /* already idle */ }
   stopTicking();
   state = "idle";
@@ -231,11 +392,12 @@ async function cancel() {
   pausedRemainingMs = null;
   $("warning").hidden = true;
   $("ringWrap").classList.remove("urgent");
-  $("readyText").innerHTML = '<span class="dot"></span> Ready';
+  setReadyBadge(t("ready"));
   setControls();
   refreshIdlePreview();
-  $("status").textContent = "Cancelled";
+  $("status").textContent = t("cancelled");
   emitMiniState();
+  updateTrayTooltip(true);
 }
 
 async function pauseOrResume() {
@@ -245,18 +407,19 @@ async function pauseOrResume() {
       await invoke("cancel_action");
       stopTicking();
       state = "paused";
-      $("status").textContent = "Paused";
+      $("status").textContent = t("paused");
       $("warning").hidden = true;
       $("ringWrap").classList.remove("urgent");
       setControls();
       emitMiniState();
+      updateTrayTooltip(true);
     } else if (state === "paused") {
       const seconds = Math.ceil(pausedRemainingMs / 1000);
       pausedRemainingMs = null;
       await schedule(seconds);
     }
   } catch (err) {
-    $("status").textContent = `Error: ${err}`;
+    $("status").textContent = `${t("errorPrefix")}: ${err}`;
   }
 }
 
@@ -268,7 +431,7 @@ async function addMinutes(minutes) {
     $("warning").hidden = true;
     $("ringWrap").classList.remove("urgent");
   } catch (err) {
-    $("status").textContent = `Error: ${err}`;
+    $("status").textContent = `${t("errorPrefix")}: ${err}`;
   }
 }
 
@@ -323,9 +486,9 @@ $("pauseBtn").addEventListener("click", pauseOrResume);
 $("addBtn").addEventListener("click", () => addMinutes(10));
 $("snoozeBtn").addEventListener("click", () => addMinutes(10));
 
-// Keep the "At time" preview fresh while idle.
+// Keep the "At time" preview fresh while idle and visible.
 setInterval(() => {
-  if (scheduleType === "atTime" && state === "idle") {
+  if (!document.hidden && scheduleType === "atTime" && state === "idle") {
     refreshIdlePreview();
     emitMiniState();
   }
@@ -335,10 +498,21 @@ setInterval(() => {
 $("miniBtn").addEventListener("click", async () => {
   try {
     await invoke("show_mini");
-    emitMiniState();
+    miniVisible = true;
+    emitMiniState(true);
   } catch (err) {
-    $("status").textContent = `Error: ${err}`;
+    $("status").textContent = `${t("errorPrefix")}: ${err}`;
   }
+});
+
+listen("mini-visibility", (event) => {
+  miniVisible = Boolean(event.payload);
+  if (miniVisible) emitMiniState(true);
+});
+
+listen("mini-ready", () => {
+  miniVisible = true;
+  emitMiniState(true);
 });
 
 // Buttons pressed inside the mini window.
@@ -367,7 +541,7 @@ function setAutoStatus(text) {
 
 async function checkAutomation() {
   if (!automationEnabled()) {
-    setAutoStatus("Automation is off.");
+    setAutoStatus(t("autoOff"));
     return;
   }
 
@@ -375,7 +549,7 @@ async function checkAutomation() {
   try {
     status = await invoke("system_status");
   } catch (err) {
-    setAutoStatus(`Automation error: ${err}`);
+    setAutoStatus(`${t("autoErrorPrefix")}: ${err}`);
     return;
   }
 
@@ -389,21 +563,21 @@ async function checkAutomation() {
     status.battery_percent <= batteryLimit &&
     !status.ac_connected;
 
-  const batteryText = status.battery_percent === null
-    ? "no battery"
-    : `battery ${status.battery_percent}%${status.ac_connected ? " (charging)" : ""}`;
+  const batteryStr = status.battery_percent === null
+    ? t("noBattery")
+    : I18N[language].batteryText(status.battery_percent, status.ac_connected);
   setAutoStatus(
-    `Watching: idle ${Math.floor(status.idle_seconds / 60)} min · ${batteryText}.`
+    I18N[language].watching(Math.floor(status.idle_seconds / 60), batteryStr)
   );
 
   if ((idleHit || batteryHit) && state === "idle" && !automationTriggered) {
     automationTriggered = true;
-    const reason = idleHit ? "Idle limit reached" : "Battery limit reached";
-    setAutoStatus(`${reason}. ${MODE_LABELS[currentMode]} in 60 seconds.`);
+    const reason = idleHit ? t("idleLimitReached") : t("batteryLimitReached");
+    setAutoStatus(I18N[language].triggerMsg(reason, modeLabel(currentMode)));
     try {
       await schedule(60);
     } catch (err) {
-      setAutoStatus(`Automation error: ${err}`);
+      setAutoStatus(`${t("autoErrorPrefix")}: ${err}`);
     }
   }
 
@@ -418,7 +592,7 @@ function refreshAutomation() {
   if (automationArmed) {
     checkAutomation();
   } else {
-    setAutoStatus("Automation is off.");
+    setAutoStatus(t("autoOff"));
   }
   refreshIdlePreview();
 }
@@ -478,8 +652,8 @@ function renderClock() {
     ? [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
   const selected = clockMode === "hour" ? clockHour12 : clockMinuteValue;
-  const radius = 88;
-  const center = 116;
+  const radius = Math.round((dial.clientWidth || 232) * 0.379);
+  const center = Math.round((dial.clientWidth || 232) / 2);
 
   values.forEach((value, index) => {
     const angle = (index * 30 - 90) * Math.PI / 180;
@@ -523,6 +697,7 @@ function setClockFromPointer(event) {
 }
 
 $("clockDial").addEventListener("pointerdown", (event) => {
+  if (state !== "idle") return;
   clockDragging = true;
   $("clockDial").setPointerCapture(event.pointerId);
   setClockFromPointer(event);
@@ -531,6 +706,7 @@ $("clockDial").addEventListener("pointermove", (event) => {
   if (clockDragging) setClockFromPointer(event);
 });
 $("clockDial").addEventListener("pointerup", () => {
+  if (!clockDragging) return;
   clockDragging = false;
   // After choosing the hour, move on to minutes like Google Clock.
   if (clockMode === "hour") {
@@ -558,43 +734,6 @@ $("pmBtn").addEventListener("click", () => {
   saveSettings();
 });
 
-// --- Language (English / Persian), theme, and saved settings ---
-const I18N = {
-  en: {
-    shutdown: "Shutdown", restart: "Restart", sleep: "Sleep",
-    hibernate: "Hibernate", lock: "Lock",
-    countdown: "Countdown", atTime: "At time", actionTime: "Action time",
-    automation: "Automation", weekly: "Weekly repeat",
-    idle: "Idle detection", battery: "Battery rule",
-    autostart: "Start with Windows",
-    autostartHint: "Launch quietly in the tray when you sign in. Hotkey: Ctrl+Shift+S",
-    ready: "Ready", running: "Timer running",
-    choose: "Choose a time and press Start",
-    start: "⏻ Start", pause: "Pause", resume: "Resume", cancel: "Cancel",
-    cancelled: "Cancelled", paused: "Paused", scheduled: "scheduled",
-  },
-  fa: {
-    shutdown: "خاموشی", restart: "ری‌استارت", sleep: "خواب",
-    hibernate: "هایبرنیت", lock: "قفل",
-    countdown: "شمارش معکوس", atTime: "ساعت دقیق", actionTime: "ساعت اجرا",
-    automation: "اتوماسیون", weekly: "تکرار هفتگی",
-    idle: "تشخیص بی‌کاری", battery: "قانون باتری",
-    autostart: "شروع با ویندوز",
-    autostartHint: "هنگام ورود به ویندوز بی‌صدا در Tray اجرا شود. میانبر: Ctrl+Shift+S",
-    ready: "آماده", running: "تایمر در حال اجراست",
-    choose: "زمان را انتخاب کن و شروع را بزن",
-    start: "⏻ شروع", pause: "توقف", resume: "ادامه", cancel: "لغو",
-    cancelled: "لغو شد", paused: "متوقف شد", scheduled: "زمان‌بندی شد",
-  },
-};
-
-let language = localStorage.getItem("language") || "en";
-let theme = localStorage.getItem("theme") || "dark";
-
-function t(key) {
-  return I18N[language][key] || I18N.en[key] || key;
-}
-
 function applyLanguage() {
   document.documentElement.lang = language === "fa" ? "fa" : "en";
   document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
@@ -602,11 +741,34 @@ function applyLanguage() {
     el.textContent = t(el.dataset.i18n);
   });
   $("langBtn").textContent = language === "fa" ? "EN" : "فا";
+  $("langBtn").title = t("langTitle");
+  $("themeBtn").title = t("themeTitle");
+  $("miniBtn").title = t("miniTitle");
   $("startBtn").textContent = t("start");
   $("cancelBtn").textContent = t("cancel");
   $("pauseBtn").textContent = state === "paused" ? t("resume") : t("pause");
+
+  if (state === "running" && deadlineMs) {
+    setReadyBadge(t("running"));
+    $("status").textContent = `${modeLabel(currentMode)} ${t("scheduled")}`;
+    $("targetText").textContent = `${t("at")} ${formatClock(new Date(deadlineMs))}`;
+  } else if (state === "paused") {
+    setReadyBadge(t("paused"));
+    $("status").textContent = t("paused");
+  } else {
+    setReadyBadge(t("ready"));
+    refreshIdlePreview();
+  }
+
+  if (automationArmed) {
+    checkAutomation();
+  } else {
+    setAutoStatus(t("autoOff"));
+  }
+
   localStorage.setItem("language", language);
-  refreshIdlePreview();
+  emitMiniState();
+  updateTrayTooltip(true);
 }
 
 function applyTheme() {
@@ -672,8 +834,16 @@ function loadSettings() {
   }
 }
 
+function scheduleSaveSettings() {
+  if (saveSettingsTimer) clearTimeout(saveSettingsTimer);
+  saveSettingsTimer = setTimeout(() => {
+    saveSettingsTimer = null;
+    saveSettings();
+  }, 200);
+}
+
 document.addEventListener("change", saveSettings);
-document.addEventListener("input", saveSettings);
+document.addEventListener("input", scheduleSaveSettings);
 
 // --- Start with Windows (registry Run key, handled in Rust) ---
 async function refreshAutostart() {
@@ -689,7 +859,7 @@ $("autostartToggle").addEventListener("change", async (event) => {
     await invoke("set_autostart", { enabled: event.target.checked });
   } catch (err) {
     event.target.checked = !event.target.checked;
-    $("status").textContent = `Error: ${err}`;
+    $("status").textContent = `${t("errorPrefix")}: ${err}`;
   }
 });
 
@@ -709,3 +879,4 @@ refreshAutomation();
 setControls();
 refreshIdlePreview();
 emitMiniState();
+updateTrayTooltip(true);
