@@ -36,7 +36,7 @@ const I18N = {
     at: "at", inWord: "in",
     dayShort: "d",
     day0: "Su", day1: "Mo", day2: "Tu", day3: "We", day4: "Th", day5: "Fr", day6: "Sa",
-    noBattery: "no battery", charging: "(charging)",
+    noBattery: "no battery",
     idleLimitReached: "Idle limit reached",
     batteryLimitReached: "Battery limit reached",
     noTimerMini: "No timer running",
@@ -74,7 +74,7 @@ const I18N = {
     at: "ساعت", inWord: "تا",
     dayShort: "روز",
     day0: "ی", day1: "د", day2: "س", day3: "چ", day4: "پ", day5: "ج", day6: "ش",
-    noBattery: "بدون باتری", charging: "(در حال شارژ)",
+    noBattery: "بدون باتری",
     idleLimitReached: "حد بی‌کاری تکمیل شد",
     batteryLimitReached: "حد باتری رسید",
     noTimerMini: "تایمری فعال نیست",
@@ -276,6 +276,7 @@ function setControls() {
   $("minutesInput").disabled = locked;
   $("timeInput").disabled = locked;
   $("weeklyToggle").disabled = locked;
+  $("clockDial").style.opacity = locked ? ".55" : "";
 }
 
 function beep() {
@@ -287,6 +288,7 @@ function beep() {
     gain.gain.setValueAtTime(0.12, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
     osc.connect(gain).connect(ctx.destination);
+    osc.onended = () => ctx.close().catch(() => {});
     osc.start();
     osc.stop(ctx.currentTime + 0.7);
   } catch (_) { /* sound is optional */ }
@@ -330,6 +332,7 @@ function tick() {
     $("ringWrap").classList.remove("urgent");
     setReadyBadge(t("ready"));
     setControls();
+    emitMiniState();
     updateTrayTooltip(true);
 
     // Re-arm the next weekly occurrence after the action fires (for lock/sleep/hibernate).
@@ -337,7 +340,12 @@ function tick() {
       clearWeeklyRearm();
       weeklyRearmTimer = setTimeout(() => {
         weeklyRearmTimer = null;
-        if (state === "idle" && $("weeklyToggle").checked && selectedDays().length > 0) {
+        if (
+          state === "idle" &&
+          scheduleType === "atTime" &&
+          $("weeklyToggle").checked &&
+          selectedDays().length > 0
+        ) {
           schedule(atTimePlan().seconds).catch(() => {});
         }
       }, 5000);
@@ -442,6 +450,7 @@ document.querySelectorAll(".mode").forEach((btn) => {
     btn.classList.add("active");
     currentMode = btn.dataset.mode;
     refreshIdlePreview();
+    saveSettings();
   });
 });
 
@@ -454,8 +463,14 @@ function setScheduleType(type) {
   $("atTimePanel").hidden = type !== "atTime";
   refreshIdlePreview();
 }
-$("countdownTab").addEventListener("click", () => setScheduleType("countdown"));
-$("atTimeTab").addEventListener("click", () => setScheduleType("atTime"));
+$("countdownTab").addEventListener("click", () => {
+  setScheduleType("countdown");
+  saveSettings();
+});
+$("atTimeTab").addEventListener("click", () => {
+  setScheduleType("atTime");
+  saveSettings();
+});
 
 // --- Countdown inputs ---
 document.querySelectorAll(".preset").forEach((btn) => {
@@ -465,6 +480,7 @@ document.querySelectorAll(".preset").forEach((btn) => {
     $("minutesInput").value = btn.dataset.minutes;
     $("minutesSlider").value = Math.min(480, Number(btn.dataset.minutes));
     refreshIdlePreview();
+    saveSettings();
   });
 });
 $("minutesSlider").addEventListener("input", (e) => {
@@ -474,7 +490,10 @@ $("minutesSlider").addEventListener("input", (e) => {
   refreshIdlePreview();
 });
 $("minutesInput").addEventListener("input", () => {
+  const mins = String(selectedMinutes());
   $("minutesSlider").value = Math.min(480, selectedMinutes());
+  document.querySelectorAll(".preset").forEach((b) =>
+    b.classList.toggle("active", b.dataset.minutes === mins));
   refreshIdlePreview();
 });
 $("timeInput").addEventListener("input", refreshIdlePreview);
@@ -525,6 +544,12 @@ listen("mini-action", (event) => {
 // "Cancel timer" chosen from the system tray menu.
 listen("tray-cancel", () => {
   if (state !== "idle") cancel();
+});
+
+// Surface backend power-action errors (e.g., hibernate disabled on Windows).
+listen("action-error", (event) => {
+  $("status").textContent = `${t("errorPrefix")}: ${event.payload}`;
+  emitMiniState();
 });
 
 // --- Automation: idle detection and battery rule ---
@@ -607,6 +632,7 @@ document.querySelectorAll("#dayChips button").forEach((btn) => {
   btn.addEventListener("click", () => {
     btn.classList.toggle("active");
     refreshIdlePreview();
+    saveSettings();
   });
 });
 
