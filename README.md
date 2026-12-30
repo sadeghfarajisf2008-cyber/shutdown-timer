@@ -2,68 +2,61 @@
   <img src="docs/hero.png" alt="Shutdown Timer" width="100%" />
 </p>
 
-<h1 align="center">Shutdown Timer</h1>
+# Shutdown Timer
 
-<p align="center">
-  <strong>English</strong> · <a href="README.fa.md">فارسی</a>
-</p>
+**English** · [فارسی](README.fa.md)
 
-<p align="center">
-  <strong>Your PC, on your schedule.</strong><br />
-  A lightweight, offline-first Windows power timer for shutdown, restart, sleep, hibernate, and lock.
-</p>
+A lightweight, offline Windows desktop utility for scheduling shutdown, restart, sleep, hibernate, and lock actions.
 
-<p align="center">
-  <a href="https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases/latest"><img src="https://img.shields.io/github/v/release/sadeghfarajisf2008-cyber/shutdown-timer?style=for-the-badge&color=e94560&label=release" alt="Latest release" /></a>
-  <a href="https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases"><img src="https://img.shields.io/github/downloads/sadeghfarajisf2008-cyber/shutdown-timer/total?style=for-the-badge&color=ff7a59&label=downloads" alt="Total downloads" /></a>
-  <a href="https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/stargazers"><img src="https://img.shields.io/github/stars/sadeghfarajisf2008-cyber/shutdown-timer?style=for-the-badge&color=ffb199&label=stars" alt="Stars" /></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge" alt="Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/license-MIT-green?style=for-the-badge" alt="MIT license" />
-</p>
-
-<p align="center">
-  <a href="#features">Features</a> ·
-  <a href="#screenshots">Screenshots</a> ·
-  <a href="#download">Download</a> ·
-  <a href="#getting-started">Getting Started</a> ·
-  <a href="#automation">Automation</a> ·
-  <a href="#security--privacy">Security</a> ·
-  <a href="#troubleshooting">Troubleshooting</a> ·
-  <a href="#development">Development</a>
-</p>
+If you leave a download running overnight, render a video, or fall asleep during a movie, Shutdown Timer executes the selected power action cleanly on your schedule—without ads, accounts, or background CPU overhead.
 
 ---
 
-## Overview
+## Install and Run
 
-Left a download running overnight or fell asleep during a movie? Shutdown Timer handles the rest cleanly and quietly.
+Download the latest Windows build (x64) from the [Releases](https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases/latest) page:
 
-Choose a power action, pick a countdown or exact clock time on the analog dial, and let it run in the system tray. A 60-second warning banner with **+10 min** snooze, pause/resume, and instant cancel keeps you in control before anything happens.
+- **Setup (NSIS):** Standard installer for Windows 10/11.
+- **MSI:** Installer for managed or enterprise environments.
+- **Portable:** Standalone executable (`shutdown-timer.exe`), no installation required.
 
-- **Local-first & private** — no accounts, no telemetry, no ads, no network calls.
-- **Native Windows core** — built with Rust and Tauri v2 (~1.4 MB installer).
-- **Efficient by design** — `Condvar`-based monotonic scheduler (zero-CPU polling), lazy-loaded mini timer, and lightweight CSS rendering.
+> Binaries are currently unsigned, so Windows SmartScreen may show a warning. Click **More info → Run anyway**, or build from source below.
 
-<p align="center">
-  <a href="https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases/latest"><strong>Download Latest Release →</strong></a>
-  ·
-  <a href="https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/issues">Report an Issue</a>
-</p>
+---
 
 ## Features
 
-| Category | Details |
-| --- | --- |
-| **Power modes** | Shutdown, Restart, Sleep, Hibernate, and Lock (via native Win32 APIs) |
-| **Countdown** | Presets (5, 15, 30, 60, 120 min), slider, and custom input up to 7 days |
-| **Exact time** | Google Clock style analog picker with AM/PM and multi-day formatting |
-| **Automation** | Weekly repeat (re-arms for Lock/Sleep/Hibernate), idle detection, and battery rule |
-| **Safety** | 60-second warning banner, sound alert, snooze (+10 min), pause/resume, instant cancel |
-| **System tray** | Closing the window hides it to the tray with a live countdown tooltip |
-| **Mini timer** | Floating always-on-top widget, created lazily only when opened |
-| **Localization** | Full English and Persian (Farsi) UI with RTL support, including the mini timer |
-| **Themes & state** | Dark and light modes with automatic settings persistence |
-| **Hotkey & startup** | Global `Ctrl+Shift+S` toggle and optional per-user Windows autostart (no admin needed) |
+- **Power actions:** Shutdown, Restart, Sleep, Hibernate, and Lock. Shutdown and Restart run without `/f`, so open applications can prompt you to save unsaved work.
+- **Countdown mode:** Quick presets (`5`, `15`, `30`, `60`, `120` min), slider, and custom duration up to 7 days.
+- **Exact time mode:** Analog clock picker with AM/PM toggle and multi-day countdown preview.
+- **Safety controls:** 60-second warning banner, audio alert, **+10 min** snooze, pause/resume, and instant cancel. Power-action errors (for example, if hibernation is disabled) are reported directly in the UI.
+- **Automation rules:**
+  - **Weekly repeat:** Re-arms exact-time schedules on selected weekdays for Lock, Sleep, and Hibernate.
+  - **Idle detection:** Triggers a 60-second countdown after a configured period without mouse or keyboard input (`GetLastInputInfo`).
+  - **Battery rule:** Triggers a 60-second countdown when battery drops to your threshold while unplugged (`GetSystemPowerStatus`).
+- **System tray and hotkey:** Closing the window hides it to the tray with a live countdown tooltip. Press `Ctrl+Shift+S` anywhere in Windows to toggle the window.
+- **Floating mini timer:** Always-on-top compact widget, created lazily only when opened and positioned inside the monitor work area so it does not cover the taskbar.
+- **Start with Windows:** Optional per-user startup entry via the native Win32 Registry API (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) using `--minimized` so it starts quietly in the tray (no administrator rights required).
+- **Localization and themes:** English and Persian (Farsi) with RTL layout across both windows, dark and light themes, and automatic persistence of user settings in local storage.
+- **Offline and lightweight:** Built with Rust, Tauri v2, and vanilla HTML/CSS/JS. No network requests, telemetry, or continuous polling while a timer waits (`Condvar` + monotonic `Instant`).
+
+---
+
+## Usage
+
+1. Choose a power mode: **Shutdown**, **Restart**, **Sleep**, **Hibernate**, or **Lock**.
+2. Select **Countdown** or **At time** and pick when the action should run.
+3. Click **Start**.
+4. Optionally close the window; the timer continues running in the system tray.
+5. Use **Pause**, **+10 min**, or **Cancel** from the main window, mini timer, or tray menu.
+6. Expand **Automation** to configure weekly repeat, idle detection, battery rules, or start with Windows.
+
+### Troubleshooting
+
+- **Hibernate does nothing:** Hibernation may be disabled in Windows. Run `powercfg /hibernate on` in an Administrator terminal.
+- **Closing the window did not stop the timer:** This is intentional. Right-click the tray icon and choose **Quit** to exit completely.
+
+---
 
 ## Screenshots
 
@@ -75,76 +68,9 @@ Choose a power action, pick a countdown or exact clock time on the analog dial, 
 | --- | --- |
 | <img src="docs/screenshots/screenshot-automation.png" alt="Automation" width="100%" /> | <img src="docs/screenshots/screenshot-mini.png" alt="Floating mini timer" width="100%" /> |
 
-## Download
+---
 
-Direct links below point to the latest published release (**v2.0.0**). Check the [Releases page](https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases) for newer builds and checksums.
-
-| Package | Link | Best for |
-| --- | --- | --- |
-| **Setup (x64)** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0550ae?style=flat-square&logo=windows&logoColor=white)](https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases/download/v2.0.0/Shutdown.Timer_2.0.0_x64-setup.exe) | Recommended installer for most Windows 10/11 PCs |
-| **MSI (x64)** | [![MSI x64](https://img.shields.io/badge/MSI-x64-0550ae?style=flat-square&logo=windows&logoColor=white)](https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases/download/v2.0.0/Shutdown.Timer_2.0.0_x64_en-US.msi) | Managed or enterprise deployments |
-| **Portable (x64)** | [![Portable x64](https://img.shields.io/badge/Portable-x64-0969da?style=flat-square&logo=windows&logoColor=white)](https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/releases/download/v2.0.0/Shutdown-Timer-v2-Portable.exe) | Direct run with no installation |
-
-> **Note:** Binaries are not yet code-signed, so Windows SmartScreen may show an unknown publisher prompt. Click **More info → Run anyway**, or build directly from source.
-
-## Getting Started
-
-1. Select a power mode: **Shutdown**, **Restart**, **Sleep**, **Hibernate**, or **Lock**.
-2. Choose **Countdown** for a duration or **At time** to pick an exact clock time.
-3. Click **Start** to begin the countdown.
-4. Optionally close the window — the timer continues running quietly in the system tray.
-5. Use **Pause**, **+10 min**, or **Cancel** anytime from the main window, mini timer, or tray menu.
-
-## Automation
-
-Expand **Automation** to enable hands-free rules:
-
-- **Weekly repeat** — runs an exact-time schedule on selected weekdays (automatically re-arms after **Lock**, **Sleep**, and **Hibernate**).
-- **Idle detection** — triggers after a chosen number of minutes with no mouse or keyboard input (`GetLastInputInfo`).
-- **Battery rule** — triggers when battery drops to your threshold while unplugged (`GetSystemPowerStatus`).
-- **Start with Windows** — launches via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` without requiring administrator rights.
-
-Every automation rule starts a visible 60-second countdown first so nothing happens unexpectedly.
-
-## Security & Privacy
-
-- **100% offline** — no accounts, analytics, ads, or external network requests.
-- **Local storage only** — preferences stay on your device in local app storage.
-- **Restricted CSP** — Tauri Content Security Policy limits scripts and IPC strictly to local resources (`ipc:` / `http://ipc.localhost`).
-- **Graceful actions** — Shutdown and Restart do not pass `/f`, allowing open apps to prompt you to save unsaved work.
-- **Native Win32 calls** — Sleep, Hibernate, and Lock invoke `SetSuspendState` and `LockWorkStation` directly instead of `rundll32`.
-
-## Troubleshooting
-
-<details>
-<summary><strong>Windows SmartScreen shows a warning</strong></summary>
-
-The executable is not code-signed yet. Click **More info → Run anyway**, or inspect and compile the source code yourself.
-</details>
-
-<details>
-<summary><strong>An antivirus flags the installer</strong></summary>
-
-Unsigned NSIS installers occasionally trigger false positives. Try the MSI or Portable build, or build from source.
-</details>
-
-<details>
-<summary><strong>Hibernate does nothing</strong></summary>
-
-Ensure hibernation is enabled on your system by running this command in an Administrator terminal:
-
-```powershell
-powercfg /hibernate on
-```
-</details>
-
-<details>
-<summary><strong>Closing the window did not stop the timer</strong></summary>
-
-By design, closing the main window hides it to the system tray so active timers keep running. Right-click the tray icon and choose **Quit** to exit completely.
-</details>
-
-## Development
+## Build from Source
 
 ### Prerequisites
 
@@ -152,7 +78,7 @@ By design, closing the main window hides it to the system tray so active timers 
 - [Node.js](https://nodejs.org)
 - Microsoft C++ Build Tools (MSVC + Windows SDK)
 
-### Build & Run
+### Commands
 
 ```powershell
 git clone https://github.com/sadeghfarajisf2008-cyber/shutdown-timer.git
@@ -160,13 +86,8 @@ cd shutdown-timer
 npm install
 
 npm run tauri dev     # run in development mode
-npm run tauri build   # build release installers and portable exe
+npm run tauri build   # build release executable, MSI, and NSIS installers
 ```
-
-Release outputs are placed in:
-- Portable: `src-tauri/target/release/shutdown-timer.exe`
-- NSIS Setup: `src-tauri/target/release/bundle/nsis/`
-- MSI Installer: `src-tauri/target/release/bundle/msi/`
 
 ### Project Structure
 
@@ -174,43 +95,33 @@ Release outputs are placed in:
 shutdown-timer/
 ├── src/                        # Frontend (HTML, CSS, vanilla JS)
 │   ├── index.html              # Main window markup
-│   ├── styles.css              # Optimized dark/light theme & analog clock
-│   ├── main.js                 # Timer engine, automation, i18n, tray sync
+│   ├── styles.css              # Dark/light theme and analog clock styles
+│   ├── main.js                 # Timer state, automation, i18n, tray/mini sync
 │   ├── mini.html               # Floating mini timer markup
 │   ├── mini.css                # Mini timer styles
-│   └── mini.js                 # Mini timer IPC & RTL sync
+│   └── mini.js                 # Mini timer IPC and RTL sync
 ├── src-tauri/                  # Rust backend (Tauri v2)
 │   ├── src/lib.rs              # Win32 APIs, Condvar scheduler, tray, hotkey
 │   ├── src/main.rs             # Windows binary entrypoint
 │   ├── capabilities/           # Tauri permission capabilities
 │   ├── icons/                  # Application icons
-│   ├── Cargo.toml              # Rust dependencies & release size profile
-│   └── tauri.conf.json         # Window, CSP, and bundler configuration
-└── docs/                       # README banner and screenshots
+│   ├── Cargo.toml              # Dependencies and release profile
+│   └── tauri.conf.json         # Window, CSP, and bundle metadata
+└── docs/                       # Banner and screenshots
 ```
 
-### Tech Stack
-
-- **Rust (2024 edition)** — native Win32 integration and `Condvar`-based scheduler
-- **Tauri v2** — lightweight desktop shell using the system WebView2 runtime
-- **HTML / CSS / Vanilla JS** — zero-framework UI with low compositor overhead
-
-## Roadmap
-
-- Tag and publish **v2.1** release binaries
-- 32-bit (x86) and ARM64 builds
-- `winget` and Microsoft Store distribution
-- Code signing to remove SmartScreen prompts
-- History log of scheduled and completed actions
+---
 
 ## Contributing
 
-Bug reports, ideas, and pull requests are welcome. Please open an [issue](https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/issues) or submit a PR against a feature branch.
+Contributions are welcome. You can open an [issue](https://github.com/sadeghfarajisf2008-cyber/shutdown-timer/issues) to report bugs or propose improvements, or submit a pull request from a feature branch.
+
+Before submitting changes:
+
+- Run `node --check src/main.js` and `node --check src/mini.js`.
+- Run `cargo check --manifest-path src-tauri/Cargo.toml`.
+- Keep changes focused and consistent with the existing zero-framework architecture.
 
 ## License
 
 Released under the [MIT License](LICENSE).
-
----
-
-<p align="center">Made with ❤️ by <a href="https://github.com/sadeghfarajisf2008-cyber">Sadegh</a></p>

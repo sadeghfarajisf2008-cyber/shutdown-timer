@@ -331,30 +331,6 @@ input[type="range"] {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.time-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 11px 13px;
-  background: rgba(0,0,0,.22);
-  color: var(--muted);
-  font-size: 13px;
-}
-.time-box input {
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 21px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color-scheme: dark;
-  cursor: pointer;
-}
 .hint {
   color: var(--muted);
   font-size: 12.5px;
@@ -605,7 +581,6 @@ body.light .glow-b {
 
 body.light .schedule-tabs,
 body.light .minutes-box,
-body.light .time-box,
 body.light .auto-input input {
   background: rgba(255, 255, 255, 0.7);
 }
@@ -615,10 +590,6 @@ body.light .secondary,
 body.light .cancel,
 body.light .day-chips button {
   background: rgba(255, 255, 255, 0.55);
-}
-
-body.light .time-box input {
-  color-scheme: light;
 }
 
 /* Right-to-left layout for Persian */
