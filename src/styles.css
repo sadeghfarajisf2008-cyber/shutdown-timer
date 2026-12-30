@@ -1,9 +1,9 @@
-/* Shutdown Timer v2 - main stylesheet
+/* Shutdown Timer v2.1 - optimized stylesheet (zero continuous GPU blur passes)
    Sections: variables, layout, header, modes, ring, controls, buttons */
 
 :root {
   --bg: #0b0f19;
-  --card: rgba(255,255,255,.055);
+  --card: rgba(255,255,255,.06);
   --border: rgba(255,255,255,.11);
   --text: #f5f7fa;
   --muted: #98a2b8;
@@ -23,26 +23,25 @@ body {
   overflow-y: auto;
   user-select: none;
 }
+/* Pure radial gradients replicate the soft glows without expensive blur(70px). */
 .glow {
   position: fixed;
   border-radius: 50%;
-  filter: blur(70px);
-  opacity: .5;
   pointer-events: none;
 }
 .glow-a {
-  width: 280px;
-  height: 280px;
-  background: #274690;
-  top: -110px;
-  left: -90px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, rgba(39,70,144,.42) 0%, rgba(39,70,144,.14) 38%, transparent 70%);
+  top: -220px;
+  left: -200px;
 }
 .glow-b {
-  width: 300px;
-  height: 300px;
-  background: #8f2b23;
-  bottom: -140px;
-  right: -100px;
+  width: 540px;
+  height: 540px;
+  background: radial-gradient(circle, rgba(143,43,35,.40) 0%, rgba(143,43,35,.13) 38%, transparent 70%);
+  bottom: -240px;
+  right: -210px;
 }
 .app {
   position: relative;
@@ -113,7 +112,6 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--card);
-  backdrop-filter: blur(14px);
 }
 .mode {
   border: 0;
@@ -128,7 +126,7 @@ h1 {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  transition: all .18s ease;
+  transition: color .18s ease, background .18s ease;
 }
 .mode span {
   font-size: 10.5px;
@@ -145,7 +143,6 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 22px;
   background: var(--card);
-  backdrop-filter: blur(16px);
   padding: 16px;
 }
 .ring-wrap {
@@ -171,8 +168,6 @@ h1 {
   stroke-linecap: round;
   stroke-dasharray: 603.2;
   stroke-dashoffset: 603.2;
-  filter: drop-shadow(0 0 10px rgba(255,100,60,.55));
-  transition: stroke-dashoffset .3s linear;
 }
 .ring-center {
   position: absolute;
@@ -214,13 +209,13 @@ h1 {
   min-height: 16px;
   font-variant-numeric: tabular-nums;
 }
+/* Stepped pulse avoids continuous 60-144 FPS compositor repaints during the last minute. */
 .ring-wrap.urgent .countdown {
   color: #ff6b5e;
-  animation: pulse 1s ease-in-out infinite;
+  animation: pulse 1.2s steps(2, end) infinite;
 }
 @keyframes pulse {
-  50% { opacity: .55;
-  };
+  50% { opacity: .6; }
 }
 .warning[hidden] {
   display: none;
@@ -272,7 +267,7 @@ h1 {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: all .18s ease;
+  transition: color .18s ease, background .18s ease;
 }
 .schedule-tab.active {
   background: rgba(255,255,255,.13);
@@ -292,7 +287,7 @@ h1 {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: color .15s ease, background .15s ease;
 }
 .preset:hover {
   color: var(--text);
@@ -402,7 +397,7 @@ input[type="range"] {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: background .15s ease, opacity .15s ease;
 }
 .cancel {
   color: #ff8a7a;
@@ -422,9 +417,10 @@ button:focus-visible, input:focus-visible {
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important;
-  transition: none !important;
-  };
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Header actions: mini timer button and version badge */
@@ -592,15 +588,19 @@ button:focus-visible, input:focus-visible {
 /* Light theme */
 body.light {
   --bg: #eef1f8;
-  --card: rgba(255, 255, 255, 0.65);
+  --card: rgba(255, 255, 255, 0.72);
   --border: rgba(20, 30, 60, 0.12);
   --text: #141b2e;
   --muted: #5b657d;
   background: radial-gradient(120% 90% at 50% 0%, #ffffff 0%, var(--bg) 58%);
 }
 
-body.light .glow {
-  opacity: 0.25;
+body.light .glow-a {
+  background: radial-gradient(circle, rgba(39,70,144,.22) 0%, rgba(39,70,144,.07) 38%, transparent 70%);
+}
+
+body.light .glow-b {
+  background: radial-gradient(circle, rgba(143,43,35,.20) 0%, rgba(143,43,35,.06) 38%, transparent 70%);
 }
 
 body.light .schedule-tabs,
